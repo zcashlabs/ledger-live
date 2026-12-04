@@ -87,6 +87,30 @@ describe("createAuthMiddleware", () => {
     expect(getState()).toBe(store.getState());
   });
 
+  it("should create the auth provider again when the identity it signs in as changes", async () => {
+    const store = configureStore({
+      reducer: { authFeature: authFeature.reducer },
+      middleware: getDefaultMiddleware =>
+        getDefaultMiddleware().concat(
+          createAuthMiddleware<State>({
+            createAuthProvider,
+            isFeatureEnabled: () => true,
+            identityOf: state => (state.authFeature.enabled ? "B" : "A"),
+          }),
+        ),
+    });
+    const authProvider = getAuthProvider(store.dispatch);
+
+    await authProvider.withToken({ queryFn });
+    await authProvider.withToken({ queryFn });
+    expect(createAuthProvider).toHaveBeenCalledTimes(1);
+
+    store.dispatch(setEnabled(true));
+    await authProvider.withToken({ queryFn });
+
+    expect(createAuthProvider).toHaveBeenCalledTimes(2);
+  });
+
   it("should pass other actions on to the reducers", () => {
     const store = createStore();
 

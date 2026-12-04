@@ -6,8 +6,15 @@ import type { AuthProvider } from "./types";
 export interface AuthMiddlewareConfig<S> {
   /** Names this provider for a store that holds several; the default provider has no key. */
   key?: string;
-  /** Called once, when the store is created. */
+  /**
+   * Called when the store is created, and again on the first request after `identityOf` changes.
+   */
   createAuthProvider(getState: () => S): AuthProvider;
+  /**
+   * Who the provider signs in as, read before every request: when it changes, the provider is
+   * created again, so a token cached for one identity is never sent for another.
+   */
+  identityOf?(state: S): string | undefined;
   /** Read before every request: while it returns false, requests go out without a token. */
   isFeatureEnabled(state: S): boolean;
 }
@@ -17,13 +24,23 @@ export function createAuthMiddleware<S = unknown>({
   key,
   createAuthProvider,
   isFeatureEnabled,
+  identityOf,
 }: AuthMiddlewareConfig<S>): Middleware<object, S> {
   return ({ getState }) => {
-    const authProvider = createAuthProvider(getState);
+    let identity = identityOf?.(getState());
+    let authProvider = createAuthProvider(getState);
+    const currentAuthProvider = () => {
+      const nextIdentity = identityOf?.(getState());
+      if (nextIdentity !== identity) {
+        identity = nextIdentity;
+        authProvider = createAuthProvider(getState);
+      }
+      return authProvider;
+    };
     const featureGatedAuthProvider: AuthProvider = {
       withToken(options) {
         if (!isFeatureEnabled(getState())) return options.queryFn();
-        return authProvider.withToken(options);
+        return currentAuthProvider().withToken(options);
       },
     };
     return next => action =>
