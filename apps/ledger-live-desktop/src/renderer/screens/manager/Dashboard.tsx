@@ -26,6 +26,7 @@ type Props = {
   onRefreshDeviceInfo: () => void;
   onReset: (b?: string[] | null, a?: boolean | null) => void;
   appsToRestore: string[];
+  onUpdateCancelled?: () => void;
 };
 
 const Dashboard = ({
@@ -35,6 +36,7 @@ const Dashboard = ({
   onReset,
   appsToRestore,
   onRefreshDeviceInfo,
+  onUpdateCancelled,
 }: Props) => {
   const appsBackupEnabled = useFeature("enableAppsBackup");
   const { search } = useLocation();
@@ -144,6 +146,7 @@ const Dashboard = ({
           setPreventResetOnDeviceChange={setPreventResetOnDeviceChange}
           onReset={onReset}
           openFirmwareUpdate={openFirmwareUpdate}
+          onUpdateCancelled={onUpdateCancelled}
         />
       )}
     </Box>
