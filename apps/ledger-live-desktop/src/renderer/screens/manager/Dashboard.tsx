@@ -27,6 +27,8 @@ type Props = {
   onReset: (b?: string[] | null, a?: boolean | null) => void;
   appsToRestore: string[];
   onUpdateCancelled?: () => void;
+  shouldReloadManagerOnUpdateRefused?: boolean;
+  onFirmwareError?: (error: Error) => void;
 };
 
 const Dashboard = ({
@@ -37,6 +39,8 @@ const Dashboard = ({
   appsToRestore,
   onRefreshDeviceInfo,
   onUpdateCancelled,
+  shouldReloadManagerOnUpdateRefused,
+  onFirmwareError,
 }: Props) => {
   const appsBackupEnabled = useFeature("enableAppsBackup");
   const { search } = useLocation();
@@ -51,8 +55,11 @@ const Dashboard = ({
   const openFirmwareUpdate = params.get("firmwareUpdate") === "true";
 
   useEffect(() => {
-    getLatestFirmwareForDeviceUseCase(deviceInfo).then(setFirmware, setFirmwareError);
-  }, [deviceInfo]);
+    getLatestFirmwareForDeviceUseCase(deviceInfo).then(setFirmware, error => {
+      setFirmwareError(error);
+      onFirmwareError?.(error);
+    });
+  }, [deviceInfo, onFirmwareError]);
 
   // on disconnect, go back to connect
   useEffect(() => {
@@ -147,6 +154,7 @@ const Dashboard = ({
           onReset={onReset}
           openFirmwareUpdate={openFirmwareUpdate}
           onUpdateCancelled={onUpdateCancelled}
+          shouldReloadManagerOnUpdateRefused={shouldReloadManagerOnUpdateRefused}
         />
       )}
     </Box>
