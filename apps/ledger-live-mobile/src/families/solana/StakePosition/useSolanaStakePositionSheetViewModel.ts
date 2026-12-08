@@ -21,6 +21,7 @@ import {
   toChainExit,
   toStakePositionDetailsProps,
   useStakePositionData,
+  useStakePositionIntent,
   useStakePositionSteps,
   useStakePositionTracking,
   type ReadyStakePositionData,
@@ -422,6 +423,14 @@ export function useSolanaStakePositionSheetViewModel({
   useEffect(() => {
     if (step.name === "confirm" && step.action !== exitAction) dispatchStep({ type: "back" });
   }, [dispatchStep, exitAction, step]);
+
+  useStakePositionIntent({
+    intent: request.intent,
+    isSettled: content.view === "details" && !isSyncing,
+    exitAction,
+    step,
+    dispatchStep,
+  });
 
   useTrackStepOnEntry(trackedStep, trackStep);
 
