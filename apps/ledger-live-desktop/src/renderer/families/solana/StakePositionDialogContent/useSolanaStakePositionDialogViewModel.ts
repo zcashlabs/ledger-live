@@ -20,6 +20,7 @@ import {
   toChainExit,
   toStakePositionDetailsProps,
   useStakePositionData,
+  useStakePositionIntent,
   useStakePositionSteps,
   useStakePositionTracking,
   type ReadyStakePositionData,
@@ -408,6 +409,14 @@ export function useSolanaStakePositionDialogViewModel({
       dispatchStep({ type: "back" });
     }
   }, [content.view, dispatchStep, exitAction, step]);
+
+  useStakePositionIntent({
+    intent: request.intent,
+    isSettled: content.view === "details" && !isSyncing,
+    exitAction,
+    step,
+    dispatchStep,
+  });
 
   useTrackStepOnEntry(trackedStep, trackStep);
 
