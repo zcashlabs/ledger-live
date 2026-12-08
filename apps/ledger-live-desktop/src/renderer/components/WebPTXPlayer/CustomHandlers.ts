@@ -57,7 +57,7 @@ import { useOperationDetailsHandlers } from "LLD/features/OperationDetails/hooks
 export function usePTXCustomHandlers(manifest: WebviewProps["manifest"], accounts: AccountLike[]) {
   const dispatch = useDispatch();
   const { setDrawer } = React.useContext(context);
-  const operationDetailsHandlers = useOperationDetailsHandlers(accounts);
+  const operationDetailsHandlers = useOperationDetailsHandlers();
   const { getRouteToPlatformApp } = useStake();
   const navigate = useNavigate();
   const { isEnabled } = useWalletFeaturesConfig("desktop");

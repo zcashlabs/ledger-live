@@ -1,6 +1,7 @@
 import { customWrapper } from "@ledgerhq/wallet-api-server";
 import { z } from "zod";
 
+// Not strict: a newer live app may send keys that this wallet does not know yet.
 const openOperationDetailsSchema = z.object({
   accountId: z.string().min(1),
   transactionHash: z.string().min(1),
@@ -11,9 +12,9 @@ export type OperationDetailsRequest = { walletAccountId: string; transactionHash
 
 export type OperationDetailsUiHooks = {
   /**
-   * Opens the details of the account's operation with the hash, checking confirmed operations
-   * before pending ones (first match wins when several operations share a hash). Throws
-   * `OperationDetailsAccountNotFound` or `OperationDetailsOperationNotFound` when there is none.
+   * Opens the details of the account's operation with the hash, as `findOperationDetailsTarget`
+   * finds it. Throws `OperationDetailsAccountNotFound` or `OperationDetailsOperationNotFound`
+   * when there is none.
    */
   "operationDetails.open": (request: OperationDetailsRequest) => void | Promise<void>;
 };

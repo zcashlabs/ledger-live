@@ -65,6 +65,22 @@ describe("custom.openOperationDetails", () => {
     expect(uiHooks["operationDetails.open"]).not.toHaveBeenCalled();
   });
 
+  it("ignores keys it does not know, so a newer live app still works", async () => {
+    const { uiHooks, openOperationDetails } = setup();
+
+    const answer = await openOperationDetails({
+      accountId: WALLET_ACCOUNT_ID,
+      transactionHash: TRANSACTION_HASH,
+      openInNewWindow: true,
+    });
+
+    expect(answer.error).toBeUndefined();
+    expect(uiHooks["operationDetails.open"]).toHaveBeenCalledWith({
+      walletAccountId: WALLET_ACCOUNT_ID,
+      transactionHash: TRANSACTION_HASH,
+    });
+  });
+
   it("keeps the name of the error the app throws in the answer", async () => {
     const { uiHooks, openOperationDetails } = setup();
     jest.mocked(uiHooks["operationDetails.open"]).mockImplementationOnce(() => {

@@ -107,7 +107,7 @@ export function useCustomExchangeHandlers({
 }: CustomExchangeHandlersHookType) {
   const navigation = useNavigation<StackNavigatorNavigation<BaseNavigatorStackParamList>>();
   const route = useRoute();
-  const operationDetailsHandlers = useOperationDetailsHandlers(accounts);
+  const operationDetailsHandlers = useOperationDetailsHandlers();
   // When on, the device steps run in the Device Intent Executor drawer of the webview (see
   // WalletApiExchange) instead of the PlatformStartExchange / PlatformCompleteExchange screens.
   const deviceIntentExchangeEnabled = useDeviceIntentExchangeEnabled(manifest.id);

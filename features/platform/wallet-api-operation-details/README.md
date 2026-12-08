@@ -11,6 +11,14 @@ The live app calls `custom.openOperationDetails` with `{ accountId, transactionH
 
 `handlers({ uiHooks })` returns the handler to merge into a live app player's custom handlers. Each app implements `OperationDetailsUiHooks`:
 
-- `operationDetails.open({ walletAccountId, transactionHash })` finds the account and its operation by exact hash match, checking confirmed operations before pending ones (first match wins when several operations share a hash), then opens its details: the drawer on desktop, the screen on mobile. It throws `OperationDetailsAccountNotFound` or `OperationDetailsOperationNotFound` when there is none, and the live app gets the error with its name.
+- `operationDetails.open({ walletAccountId, transactionHash })` opens the details of the operation that `findOperationDetailsTarget` returns: the drawer on desktop, the screen on mobile. The live app gets `OperationDetailsAccountNotFound` or `OperationDetailsOperationNotFound` with its name when there is no account or no operation.
 
-The account lookup stays in the apps: it reads the legacy accounts, which a layer package can't depend on.
+`findOperationDetailsTarget(request, { accounts, getAccountIdFromWalletAccountId })` finds the operation:
+
+1. It maps the Wallet API id to the Ledger Wallet account id with the injected converter, and finds the account in `accounts`.
+2. It compares the hash exactly (case-sensitive), and confirmed operations come before pending ones.
+3. When several operations of the account have the hash, the user's own action comes first (`OUT`, `DELEGATE`, `STAKE`, `WITHDRAW`...). Then come incoming operations (`IN`, `NFT_IN`, `REWARD`, `REWARD_PAYOUT`), and a `FEES` operation comes last, because it shows no amount.
+
+The apps read their accounts from the store when the live app calls, because the live app asks right after its broadcast. `findOperationByHash` applies the same order: the desktop drawer and the mobile screen use it to find a pending operation again after a sync gives it another id (an EVM `-OUT` becomes `-FEES`).
+
+The package takes no legacy type. It reads only the account and operation fields it needs, so the apps pass their legacy accounts as they are.
