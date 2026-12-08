@@ -8,10 +8,12 @@ import type { AccountNamesState } from "@domain/entity-account-name";
 import { createFixtureAccount } from "../mock/fixtures/cryptoCurrencies";
 import type { TrackingAPI } from "./tracking";
 import {
+  type BridgeSessionHandlerContext,
   type UiHook,
   type useWalletAPIServerOptions,
   useCacheBustedLiveApps,
   useDappSessionUiHook,
+  withSessionSignal,
 } from "./react";
 import { INITIAL_PLATFORM_STATE } from "./constants";
 import type { DiscoverDB } from "./types";
@@ -1324,6 +1326,36 @@ describe("useDappSessionUiHook", () => {
     jest.mocked(uiHook["transaction.sign"]).mock.calls[0][0].onSuccess({} as never);
 
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+});
+
+describe("withSessionSignal", () => {
+  const request = { method: "custom.test", params: {} } as never;
+  const context = { config: {} } as never;
+
+  it("hands each custom handler the signal of its session next to the wallet context", () => {
+    const session = new BridgeSession("https://app.example.com", jest.fn());
+    const handler = jest.fn();
+
+    withSessionSignal(session, { "custom.test": handler })["custom.test"](request, context, {});
+
+    expect(handler).toHaveBeenCalledWith(request, { config: {}, signal: session.signal }, {});
+  });
+
+  it("aborts that signal once the session is closed", () => {
+    const session = new BridgeSession("https://app.example.com", jest.fn());
+    let received: AbortSignal | undefined;
+    const handlers = withSessionSignal(session, {
+      "custom.test": (_request, handlerContext) => {
+        received = (handlerContext as unknown as BridgeSessionHandlerContext).signal;
+      },
+    });
+
+    handlers["custom.test"](request, context, {});
+    expect(received?.aborted).toBe(false);
+    session.close();
+
+    expect(received?.aborted).toBe(true);
   });
 });
 
