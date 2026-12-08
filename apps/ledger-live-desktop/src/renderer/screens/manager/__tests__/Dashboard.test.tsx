@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "tests/testSetup";
+import { render, screen, waitFor } from "tests/testSetup";
 import Dashboard from "../Dashboard";
 import { DeviceModelId } from "@ledgerhq/types-devices";
 import { DeviceInfo } from "@ledgerhq/types-live";
@@ -8,6 +8,11 @@ import { Device } from "@ledgerhq/live-common/hw/actions/types";
 jest.mock("../DeviceDashboard", () => ({
   __esModule: true,
   default: () => <div data-testid="device-dashboard">DeviceDashboard</div>,
+}));
+
+const mockGetLatestFirmware = jest.fn((_deviceInfo: unknown) => Promise.resolve(null));
+jest.mock("@ledgerhq/live-common/device/use-cases/getLatestFirmwareForDeviceUseCase", () => ({
+  getLatestFirmwareForDeviceUseCase: (deviceInfo: unknown) => mockGetLatestFirmware(deviceInfo),
 }));
 
 jest.mock("../FirmwareUpdate", () => ({
@@ -55,5 +60,15 @@ describe("Dashboard", () => {
     render(<Dashboard {...dashboardProps} result={result} />);
     expect(screen.getByTestId("device-dashboard")).toBeInTheDocument();
     expect(screen.queryByTestId("firmware-update")).toBeNull();
+  });
+
+  it("reports a failed firmware lookup", async () => {
+    const error = new Error("offline");
+    mockGetLatestFirmware.mockRejectedValueOnce(error);
+    const onFirmwareError = jest.fn();
+
+    render(<Dashboard {...dashboardProps} onFirmwareError={onFirmwareError} />);
+
+    await waitFor(() => expect(onFirmwareError).toHaveBeenCalledWith(error));
   });
 });
