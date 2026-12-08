@@ -80,4 +80,20 @@ describe("custom.openOperationDetails", () => {
       data: { name: "OperationDetailsOperationNotFound" },
     });
   });
+
+  it("propagates rejections from an async uiHook to the RPC answer", async () => {
+    const { uiHooks, openOperationDetails } = setup();
+    jest
+      .mocked(uiHooks["operationDetails.open"])
+      .mockRejectedValueOnce(new OperationDetailsOperationNotFound("No operation with the hash"));
+
+    const answer = await openOperationDetails({
+      accountId: WALLET_ACCOUNT_ID,
+      transactionHash: TRANSACTION_HASH,
+    });
+
+    expect(answer.error?.data).toMatchObject({
+      data: { name: "OperationDetailsOperationNotFound" },
+    });
+  });
 });

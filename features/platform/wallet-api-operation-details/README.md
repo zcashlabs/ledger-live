@@ -7,10 +7,10 @@ Wallet API custom handler (`custom.openOperationDetails`) that lets a live app o
 
 ## How it works
 
-The live app calls `custom.openOperationDetails` with `{ accountId, transactionHash }`, where `accountId` is the Wallet API id of the account. Invalid params reject with `INVALID_PARAMS` and open nothing.
+The live app calls `custom.openOperationDetails` with `{ accountId, transactionHash }`, where `accountId` is the Wallet API id of the account. The live app's manifest must grant the `custom.openOperationDetails` permission. Invalid params reject with `INVALID_PARAMS` and open nothing.
 
 `handlers({ uiHooks })` returns the handler to merge into a live app player's custom handlers. Each app implements `OperationDetailsUiHooks`:
 
-- `operationDetails.open({ walletAccountId, transactionHash })` finds the account and its confirmed or pending operation with the hash, then opens its details: the drawer on desktop, the screen on mobile. It throws `OperationDetailsAccountNotFound` or `OperationDetailsOperationNotFound` when there is none, and the live app gets the error with its name.
+- `operationDetails.open({ walletAccountId, transactionHash })` finds the account and its operation by exact hash match, checking confirmed operations before pending ones (first match wins when several operations share a hash), then opens its details: the drawer on desktop, the screen on mobile. It throws `OperationDetailsAccountNotFound` or `OperationDetailsOperationNotFound` when there is none, and the live app gets the error with its name.
 
 The account lookup stays in the apps: it reads the legacy accounts, which a layer package can't depend on.

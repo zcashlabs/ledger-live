@@ -11,10 +11,11 @@ export type OperationDetailsRequest = { walletAccountId: string; transactionHash
 
 export type OperationDetailsUiHooks = {
   /**
-   * Opens the details of the account's operation with the hash, confirmed or pending. Throws
+   * Opens the details of the account's operation with the hash, checking confirmed operations
+   * before pending ones (first match wins when several operations share a hash). Throws
    * `OperationDetailsAccountNotFound` or `OperationDetailsOperationNotFound` when there is none.
    */
-  "operationDetails.open": (request: OperationDetailsRequest) => void;
+  "operationDetails.open": (request: OperationDetailsRequest) => void | Promise<void>;
 };
 
 export const handlers = ({ uiHooks }: { uiHooks: OperationDetailsUiHooks }) => ({
@@ -22,7 +23,7 @@ export const handlers = ({ uiHooks }: { uiHooks: OperationDetailsUiHooks }) => (
     async rawParams => {
       // A ZodError reaches the live app as INVALID_PARAMS.
       const { accountId, transactionHash } = openOperationDetailsSchema.parse(rawParams);
-      uiHooks["operationDetails.open"]({ walletAccountId: accountId, transactionHash });
+      await uiHooks["operationDetails.open"]({ walletAccountId: accountId, transactionHash });
     },
   ),
 });

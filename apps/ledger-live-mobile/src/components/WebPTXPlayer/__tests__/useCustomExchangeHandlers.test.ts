@@ -168,6 +168,77 @@ describe("useCustomExchangeHandlers custom.openOperationDetails", () => {
       operation: deposit,
     });
   });
+
+  it("should reject without navigating when no operation has the hash", async () => {
+    const account = genAccount("earn-deposit-account", {
+      currency: getCryptoCurrencyById("ethereum"),
+      operationsSize: 3,
+    });
+    setWalletApiIdForAccountId(account.id);
+    const { result } = renderHook(() =>
+      useCustomExchangeHandlers({
+        manifest: { id: "earn" } as never,
+        accounts: [account],
+        sendAppReady: jest.fn(),
+      }),
+    );
+
+    await expect(
+      result.current["custom.openOperationDetails"](
+        {
+          params: {
+            accountId: getWalletApiIdFromAccountId(account.id),
+            transactionHash: "0xunknown",
+          },
+        } as never,
+        {} as never,
+        {},
+      ),
+    ).rejects.toThrow("No operation 0xunknown");
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("should read the latest accounts without waiting for handler re-registration", async () => {
+    const account = genAccount("earn-deposit-account", {
+      currency: getCryptoCurrencyById("ethereum"),
+      operationsSize: 3,
+    });
+    setWalletApiIdForAccountId(account.id);
+    const { result, rerender } = renderHook(
+      ({ accounts }) =>
+        useCustomExchangeHandlers({
+          manifest: { id: "earn" } as never,
+          accounts,
+          sendAppReady: jest.fn(),
+        }),
+      { initialProps: { accounts: [account] } },
+    );
+    const initialHandler = result.current["custom.openOperationDetails"];
+    const pendingDeposit = {
+      ...account.operations[0],
+      id: `${account.id}-0xpending-OUT`,
+      hash: "0xpending",
+    };
+
+    rerender({ accounts: [{ ...account, pendingOperations: [pendingDeposit] }] });
+
+    await initialHandler(
+      {
+        params: {
+          accountId: getWalletApiIdFromAccountId(account.id),
+          transactionHash: "0xpending",
+        },
+      } as never,
+      {} as never,
+      {},
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(ScreenName.OperationDetails, {
+      accountId: account.id,
+      parentId: undefined,
+      operation: pendingDeposit,
+    });
+  });
 });
 
 describe("useCustomExchangeHandlers with the device intent exchange flow", () => {

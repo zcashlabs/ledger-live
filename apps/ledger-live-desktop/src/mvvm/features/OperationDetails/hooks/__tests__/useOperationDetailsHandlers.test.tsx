@@ -11,18 +11,22 @@ import { OperationDetails } from "~/renderer/drawers/OperationDetails";
 import { context, type ContextValue } from "~/renderer/drawers/Provider";
 import { useOperationDetailsHandlers } from "../useOperationDetailsHandlers";
 
-function renderHandlers(accounts: AccountLike[]) {
+function renderHandlers(initialAccounts: AccountLike[]) {
   const setDrawer = jest.fn<void, Parameters<ContextValue["setDrawer"]>>();
   const drawer: ContextValue = {
     state: { Component: undefined, id: "", props: null, open: false, options: {} },
     setDrawer,
   };
-  const { result } = renderHook(() => useOperationDetailsHandlers(accounts), {
-    wrapper: ({ children }) => <context.Provider value={drawer}>{children}</context.Provider>,
-  });
+  const { result, rerender } = renderHook(
+    ({ accounts }: { accounts: AccountLike[] }) => useOperationDetailsHandlers(accounts),
+    {
+      initialProps: { accounts: initialAccounts },
+      wrapper: ({ children }) => <context.Provider value={drawer}>{children}</context.Provider>,
+    },
+  );
   const openOperationDetails = (params: unknown) =>
     result.current["custom.openOperationDetails"]({ params } as never, {} as never, {} as never);
-  return { setDrawer, openOperationDetails };
+  return { setDrawer, openOperationDetails, rerender, result };
 }
 
 describe("useOperationDetailsHandlers", () => {
@@ -43,6 +47,37 @@ describe("useOperationDetailsHandlers", () => {
 
     expect(setDrawer).toHaveBeenCalledWith(OperationDetails, {
       operationId: deposit.id,
+      accountId: account.id,
+      parentId: undefined,
+    });
+  });
+
+  it("should read the latest accounts without waiting for handler re-registration", async () => {
+    setWalletApiIdForAccountId(account.id);
+    const { setDrawer, rerender, result } = renderHandlers([account]);
+    const initialHandler = result.current["custom.openOperationDetails"];
+    const pendingDeposit = {
+      ...account.operations[0],
+      id: `${account.id}-0xpending-OUT`,
+      hash: "0xpending",
+    };
+
+    rerender({ accounts: [{ ...account, pendingOperations: [pendingDeposit] }] });
+
+    await initialHandler(
+      {
+        params: {
+          accountId: getWalletApiIdFromAccountId(account.id),
+          transactionHash: "0xpending",
+        },
+      } as never,
+      {} as never,
+      {} as never,
+    );
+
+    expect(result.current["custom.openOperationDetails"]).toBe(initialHandler);
+    expect(setDrawer).toHaveBeenCalledWith(OperationDetails, {
+      operationId: pendingDeposit.id,
       accountId: account.id,
       parentId: undefined,
     });

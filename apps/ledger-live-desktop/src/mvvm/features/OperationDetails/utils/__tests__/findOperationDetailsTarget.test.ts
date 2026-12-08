@@ -109,6 +109,33 @@ describe("findOperationDetailsTarget", () => {
     });
   });
 
+  it("should resolve the matching account when main FEES and token OUT share the hash", () => {
+    const { account, tokenAccount } = makeAccounts();
+    const mainFees = withHash(account.operations[0], "FEES");
+    const tokenOut = withHash(tokenAccount.operations[0], "OUT");
+    const tokenAccountWithDeposit = { ...tokenAccount, operations: [tokenOut] };
+    const mainAccountWithDeposit = {
+      ...account,
+      operations: [mainFees, ...account.operations],
+      subAccounts: [tokenAccountWithDeposit],
+    };
+    const accounts = [mainAccountWithDeposit, tokenAccountWithDeposit];
+
+    expect(
+      findOperationDetailsTarget(accounts, {
+        walletAccountId: exposeToLiveApp(account.id),
+        transactionHash: DEPOSIT_HASH,
+      }),
+    ).toEqual({ accountId: account.id, parentId: undefined, operation: mainFees });
+
+    expect(
+      findOperationDetailsTarget(accounts, {
+        walletAccountId: exposeToLiveApp(tokenAccount.id),
+        transactionHash: DEPOSIT_HASH,
+      }),
+    ).toEqual({ accountId: tokenAccount.id, parentId: account.id, operation: tokenOut });
+  });
+
   it("should throw OperationDetailsOperationNotFound when the hash is only on a token account of the main account", () => {
     const { account, tokenAccount } = makeAccounts();
     const tokenAccountWithDeposit = {
