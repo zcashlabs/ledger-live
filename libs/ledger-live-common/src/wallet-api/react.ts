@@ -195,6 +195,30 @@ export function usePermission(manifest: AppManifest): Omit<Permission, "currency
   );
 }
 
+/**
+ * What a custom handler of a bridge session server reads next to the wallet context: a signal that
+ * aborts once the session is closed, for the UI a handler opened that no promise cancels.
+ */
+export type BridgeSessionHandlerContext = { signal: AbortSignal };
+
+export function withSessionSignal(
+  session: BridgeSession,
+  handlers: WalletAPICustomHandlers,
+): WalletAPICustomHandlers {
+  return Object.fromEntries(
+    Object.entries(handlers).map(([method, handler]) => [
+      method,
+      (...[request, context, walletHandlers]: Parameters<typeof handler>) => {
+        const sessionContext: BridgeSessionHandlerContext & typeof context = {
+          ...context,
+          signal: session.signal,
+        };
+        return handler(request, sessionContext, walletHandlers);
+      },
+    ]),
+  ) as WalletAPICustomHandlers;
+}
+
 /** A server per bridge session: closing the session rejects its pending requests. */
 class BridgeSessionWalletAPIServer extends WalletAPIServer {
   constructor(
@@ -202,7 +226,11 @@ class BridgeSessionWalletAPIServer extends WalletAPIServer {
     config: ServerConfig,
     customHandlers: WalletAPICustomHandlers,
   ) {
-    super(session, config, undefined, customHandlers);
+    super(session, config, undefined, withSessionSignal(session, customHandlers));
+  }
+
+  setCustomHandlers(customHandlers: WalletAPICustomHandlers): void {
+    super.setCustomHandlers(withSessionSignal(this.session, customHandlers));
   }
 
   protected onRequest(request: RpcRequest): Promise<unknown> {
