@@ -86,37 +86,69 @@
         }
       }
     },
-    "e2e-v2:build:android": {
+    "e2e-v2:bundle": {
       "executor": "nx:run-commands",
-      "dependsOn": ["^build", "build"],
+      "dependsOn": ["^build"],
       "cache": true,
-      "outputs": ["{projectRoot}/android/app/build/outputs/apk/e2e/**"],
-      "inputs": ["default", "^default", "mobileEnv", "sharedEnv", { "env": "RUNNER_OS" }, { "env": "E2E_ANDROID_ABI" }],
-      "options": { "cwd": "{projectRoot}", "command": "pnpm android:e2e" }
+      "outputs": ["{projectRoot}/main.jsbundle"],
+      "inputs": [
+        "default",
+        "{projectRoot}/.env.e2e",
+        "{projectRoot}/.env.e2e.prerelease",
+        "!{projectRoot}/ios/**",
+        "!{projectRoot}/android/**",
+        "!{projectRoot}/fastlane/**",
+        "!{projectRoot}/docs/**",
+        "!{projectRoot}/**/*.md",
+        "!{projectRoot}/**/__tests__/**",
+        "!{projectRoot}/**/__integrations__/**",
+        "!{projectRoot}/**/*.test.{ts,tsx,js}",
+        "^default",
+        "sharedEnv",
+        {
+          "env": "ENVFILE"
+        },
+        {
+          "env": "NODE_ENV"
+        }
+      ],
+      "options": {
+        "cwd": "{projectRoot}"
+      },
+      "configurations": {
+        "ios": {
+          "command": "ENVFILE=${ENVFILE:-.env.e2e} pnpm bundle:ios --dev false --minify false"
+        },
+        "android": {
+          "command": "ENVFILE=${ENVFILE:-.env.e2e} pnpm bundle:android --dev false --minify false"
+        }
+      }
     },
-    "e2e-v2:build:android:prerelease": {
+    "e2e-v2:build": {
       "executor": "nx:run-commands",
       "dependsOn": ["^build", "build"],
       "cache": true,
-      "outputs": ["{projectRoot}/android/app/build/outputs/apk/e2ePreRelease/**"],
-      "inputs": ["default", "^default", "mobileEnv", "sharedEnv", { "env": "RUNNER_OS" }, { "env": "E2E_ANDROID_ABI" }],
-      "options": { "cwd": "{projectRoot}", "command": "pnpm android:e2e:prerelease" }
-    },
-    "e2e-v2:build:ios": {
-      "executor": "nx:run-commands",
-      "dependsOn": ["^build", "build"],
-      "cache": true,
-      "outputs": ["{projectRoot}/ios/build/e2e/Build/Products/**"],
-      "inputs": ["default", "^default", "mobileEnv", "sharedEnv", { "env": "RUNNER_OS" }],
-      "options": { "cwd": "{projectRoot}", "command": "pnpm ios:e2e" }
-    },
-    "e2e-v2:build:ios:prerelease": {
-      "executor": "nx:run-commands",
-      "dependsOn": ["^build", "build"],
-      "cache": true,
-      "outputs": ["{projectRoot}/ios/build/e2e-prerelease/Build/Products/**"],
-      "inputs": ["default", "^default", "mobileEnv", "sharedEnv", { "env": "RUNNER_OS" }],
-      "options": { "cwd": "{projectRoot}", "command": "pnpm ios:e2e:prerelease" }
+      "outputs": [
+        "{projectRoot}/android/app/build/outputs/apk/**",
+        "{projectRoot}/ios/build/e2e/Build/Products/**",
+        "{projectRoot}/ios/build/e2e-prerelease/Build/Products/**"
+      ],
+      "inputs": [
+        "default",
+        "^default",
+        "mobileEnv",
+        "sharedEnv",
+        { "env": "RUNNER_OS" },
+        { "env": "E2E_ANDROID_ABI" },
+        { "env": "SKIP_JS_BUNDLING" }
+      ],
+      "options": { "cwd": "{projectRoot}" },
+      "configurations": {
+        "android": { "command": "pnpm android:e2e" },
+        "android-prerelease": { "command": "pnpm android:e2e:prerelease" },
+        "ios": { "command": "pnpm ios:e2e" },
+        "ios-prerelease": { "command": "pnpm ios:e2e:prerelease" }
+      }
     },
     "rsdoctor": {
       "executor": "nx:run-commands",

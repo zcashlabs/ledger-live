@@ -76,9 +76,12 @@ const detoxVersion = require(require.resolve("detox/package.json", { paths: [__d
 // sourceSkips drops every package.json script, but CI builds the native apps through these.
 const { scripts } = require("./package.json");
 const e2eBuildScripts = JSON.stringify(
-  ["e2e:build"]
+  ["e2e:build", "android:e2e", "android:e2e:prerelease", "ios:e2e", "ios:e2e:prerelease"]
     .flatMap(name => [`pre${name}`, name, `post${name}`])
     .map(name => [name, scripts[name] ?? null]),
+);
+const e2eV2BuildTarget = JSON.stringify(
+  require("./project.json").targets?.["e2e-v2:build"] ?? null,
 );
 
 // Fingerprint hashes a workspace native module's whole dir for each platform: leave out the other platform's sources.
@@ -122,6 +125,12 @@ module.exports = {
       type: "contents",
       id: "e2eBuildScripts",
       contents: e2eBuildScripts,
+      reasons: ["e2eNativeBuild"],
+    },
+    {
+      type: "contents",
+      id: "e2eV2BuildTarget",
+      contents: e2eV2BuildTarget,
       reasons: ["e2eNativeBuild"],
     },
   ],
