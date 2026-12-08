@@ -55,10 +55,16 @@ const Dashboard = ({
   const openFirmwareUpdate = params.get("firmwareUpdate") === "true";
 
   useEffect(() => {
-    getLatestFirmwareForDeviceUseCase(deviceInfo).then(setFirmware, error => {
-      setFirmwareError(error);
-      onFirmwareError?.(error);
-    });
+    getLatestFirmwareForDeviceUseCase(deviceInfo).then(
+      latestFirmware => {
+        setFirmware(latestFirmware);
+        if (!latestFirmware) onFirmwareError?.(new Error("No firmware found for this device"));
+      },
+      error => {
+        setFirmwareError(error);
+        onFirmwareError?.(error);
+      },
+    );
   }, [deviceInfo, onFirmwareError]);
 
   // on disconnect, go back to connect

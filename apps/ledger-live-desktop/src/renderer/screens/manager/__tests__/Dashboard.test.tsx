@@ -62,6 +62,14 @@ describe("Dashboard", () => {
     expect(screen.queryByTestId("firmware-update")).toBeNull();
   });
 
+  it("reports a firmware lookup that finds nothing", async () => {
+    const onFirmwareError = jest.fn();
+
+    render(<Dashboard {...dashboardProps} onFirmwareError={onFirmwareError} />);
+
+    await waitFor(() => expect(onFirmwareError).toHaveBeenCalledWith(expect.any(Error)));
+  });
+
   it("reports a failed firmware lookup", async () => {
     const error = new Error("offline");
     mockGetLatestFirmware.mockRejectedValueOnce(error);
