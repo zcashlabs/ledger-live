@@ -13,6 +13,7 @@ import { context } from "~/renderer/drawers/Provider";
 import { HOOKS_TRACKING_LOCATIONS } from "~/renderer/analytics/hooks/variables";
 import { useConnectManagerAction } from "~/renderer/hooks/useConnectAppAction";
 import { withOsUpdatesResolution } from "LLD/features/OsUpdate/hooks/withOsUpdatesResolution";
+import { OsUpdateRecoveryHost } from "LLD/features/OsUpdate/components/OsUpdateRecoveryHost";
 
 const Manager = () => {
   const connectAction = useConnectManagerAction();
@@ -30,6 +31,10 @@ const Manager = () => {
     },
     [setDrawer],
   );
+  const onRecoveryDone = useCallback(() => {
+    setResult(null);
+    setHasReset(false);
+  }, []);
   const dispatch = useDispatch();
   const refreshDeviceInfo = useCallback(() => {
     if (result?.device) {
@@ -53,7 +58,7 @@ const Manager = () => {
   }, []);
 
   return (
-    <>
+    <OsUpdateRecoveryHost onDone={onRecoveryDone}>
       <SyncSkipUnderPriority priority={999} />
       {result ? (
         // Down below we are supposed to render <DeviceLanguage/> which requires deviceInfo.languageId to be set and types it strongly
@@ -74,7 +79,7 @@ const Manager = () => {
           location={HOOKS_TRACKING_LOCATIONS.managerDashboard}
         />
       )}
-    </>
+    </OsUpdateRecoveryHost>
   );
 };
 export default Manager;
