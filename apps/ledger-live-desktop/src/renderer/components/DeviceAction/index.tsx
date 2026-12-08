@@ -155,6 +155,7 @@ type InnerProps<P> = {
   onResult?: (_: NonNullable<P>) => void;
   onError?: (_: Error) => Promise<void> | void;
   onOpenManager?: () => void;
+  onRepairCancelled?: () => void;
   renderOnResult?: (_: P) => React.JSX.Element | null;
   renderDeviceSignatureRequested?: (args: { device: Device; request: unknown }) => React.ReactNode;
   renderLockedDevice?: (args: {
@@ -198,6 +199,7 @@ export const DeviceActionDefaultRendering = <R, H extends States, P>({
   onResult,
   onError,
   onOpenManager,
+  onRepairCancelled,
   renderDeviceSignatureRequested,
   renderLockedDevice,
   overridesPreferredDeviceModel,
@@ -452,7 +454,7 @@ export const DeviceActionDefaultRendering = <R, H extends States, P>({
   }
 
   if (repairModalOpened && repairModalOpened.auto && closeRepairModal) {
-    return <AutoRepair onDone={closeRepairModal} />;
+    return <AutoRepair onDone={closeRepairModal} onCancel={onRepairCancelled} />;
   }
 
   if (requestQuitApp) {
