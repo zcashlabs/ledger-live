@@ -42,27 +42,24 @@ const zcashV4Hex =
   "0400008085202f890177507ef339c27d8d453723c568361fb93671f521f1ba2c42a0f136650939aaa5010000006b48304502210099a9fa0817083a1ce6f96404ed7366d9200f5533a9ccfcd4eddb50be4646c8a102205a6cccc8965f1ea45d6f32d96dda89a3cbb0422fad2a0e05b40fa51c0e51322a0121029f7331870af5630f14fe86e10b6ef696ee152bffb34e71396a4ce82ef64aa23effffffff0240781501000000001976a9144cf48844c49a77ba86e48b070f06151b712c862988ace39e0f02000000001976a91445110888402e6fd0c86329d9eda36c7a3fa354a588ac00000000000000000000000000000000000000";
 
 describe("getTrustedInput", () => {
-  it("refuses a Zcash v6 instead of streaming v5 shielded counters", async () => {
+  it("refuses a Zcash v6 before sending any APDU", async () => {
     const { transport, sent } = recordingTransport();
     const tx = splitTransaction(zcashV6Hex, true, true, ["zcash", "orchard"]);
 
     await expect(getTrustedInput(transport, 0, tx, ["zcash"])).rejects.toThrow(
       /Zcash v6 transactions are not supported/,
     );
-    // The three-counter frame is the v4/v5 shape; a v6 needs a fourth counter for
-    // the Ironwood actions, so emitting this one would leave the device reading
-    // that fourth CompactSize out of the trailing data.
-    expect(sent).not.toContain("000000");
+    expect(sent).toEqual([]);
   });
 
-  it("refuses a Zcash v7 instead of streaming v5 shielded counters", async () => {
+  it("refuses a Zcash v7 before sending any APDU", async () => {
     const { transport, sent } = recordingTransport();
     const tx = splitTransaction(zcashV7Hex, true, true, ["zcash", "sapling"]);
 
     await expect(getTrustedInput(transport, 0, tx, ["zcash"])).rejects.toThrow(
-      /Zcash v7 transactions are not supported/,
+      /Zcash v7 \(ZIP-248\) trusted inputs are not supported by legacy hw-app-btc/,
     );
-    expect(sent).not.toContain("000000");
+    expect(sent).toEqual([]);
   });
 
   it("streams the three shielded counters for a transparent v5", async () => {

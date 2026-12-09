@@ -424,6 +424,8 @@ const V7_BUNDLE_TYPE_TRANSPARENT = 0;
 const V7_BUNDLE_VARIANT_0 = 0;
 const V7_PQ_INPUT_SIZE = 36 + 4; // outpoint (36) + nSequence (4)
 const V7_PQ_OUTPUT_SIZE = 8 + 1 + 1 + 32; // value (8) + format (1) + scheme (1) + commitment (32)
+// Matches `zcash_encoding::MAX_COMPACT_SIZE` (`CompactSize::read_t` upper bound).
+const V7_MAX_COMPACT_SIZE = 0x02000000;
 
 function ensureV7Range(buf: Buffer, offset: number, length: number): void {
   if (offset < 0 || length < 0 || offset + length > buf.length) {
@@ -431,23 +433,63 @@ function ensureV7Range(buf: Buffer, offset: number, length: number): void {
   }
 }
 
-function readV7Varint(buf: Buffer, offset: number): [number, number] {
+/**
+ * Reads a canonical unsigned CompactSize value for Zcash v7 transactions.
+ *
+ * Uses `readUInt16LE`/`readUInt32LE` directly instead of `getVarint` (whose
+ * `<< 24` bit-shift yields negative signed 32-bit integers for values >= 2^31),
+ * rejects non-canonical encodings, and enforces `CompactSize::read_t`'s
+ * `0x02000000` maximum.
+ */
+function readV7CompactSize(buf: Buffer, offset: number): [number, number] {
   ensureV7Range(buf, offset, 1);
   const first = buf[offset];
-  const byteLength = first < 0xfd ? 1 : first === 0xfd ? 3 : first === 0xfe ? 5 : 9;
-  ensureV7Range(buf, offset, byteLength);
-  return getVarint(buf, offset);
+  if (first < 0xfd) {
+    return [first, 1];
+  }
+  if (first === 0xfd) {
+    ensureV7Range(buf, offset, 3);
+    const value = buf.readUInt16LE(offset + 1);
+    if (value < 0xfd) {
+      throw new Error("splitTransaction: non-canonical Zcash v7 CompactSize");
+    }
+    return [value, 3];
+  }
+  if (first === 0xfe) {
+    ensureV7Range(buf, offset, 5);
+    const value = buf.readUInt32LE(offset + 1);
+    if (value <= 0xffff) {
+      throw new Error("splitTransaction: non-canonical Zcash v7 CompactSize");
+    }
+    if (value > V7_MAX_COMPACT_SIZE) {
+      throw new Error(
+        `splitTransaction: Zcash v7 CompactSize ${value} exceeds maximum (0x02000000)`,
+      );
+    }
+    return [value, 5];
+  }
+  ensureV7Range(buf, offset, 9);
+  const hi = buf.readUInt32LE(offset + 5);
+  if (hi === 0) {
+    throw new Error("splitTransaction: non-canonical Zcash v7 CompactSize");
+  }
+  throw new Error("splitTransaction: Zcash v7 CompactSize exceeds maximum (0x02000000)");
 }
 
 /**
  * Splits a ZIP-248 Zcash v7 transaction, validating the common 16-byte header
- * (no `nLockTime` in the header) and the three TLV bundle maps
- * (`mValuePoolDeltas`, `mEffectBundles`, `mAuthBundles`), and extracting legacy
- * transparent inputs (with `script` populated from transparent auth bundle
- * `(0, 0)`), legacy transparent outputs, and transparent `lock_time`.
+ * (no `nLockTime` in the header; non-zero `nConsensusBranchId`) and the three
+ * TLV bundle maps (`mValuePoolDeltas`, `mEffectBundles`, `mAuthBundles`), and
+ * extracting legacy transparent inputs (with `script` populated from
+ * transparent auth bundle `(0, 0)`), legacy transparent outputs, and
+ * transparent `lock_time`.
  *
- * Non-transparent bundles (coinbase, Sapling, Orchard, Ironwood, etc.) and PQ
- * transparent entries are structurally validated/skipped and left unparsed.
+ * The transparent `(0, 0)` bundle layout follows ZIP-248 together with
+ * `librustzcash`/Zebra's proposed ZIP-248 PQ-transparent extension (matching
+ * NU8 testnet vectors byte-for-byte). Non-transparent bundles (coinbase,
+ * Sapling, Orchard, Ironwood, etc.) and PQ transparent entries are
+ * structurally validated/skipped and left unparsed; unknown transparent
+ * variants `(0, variant != 0)` are rejected rather than failing open.
  */
 function splitZcashV7Transaction(transaction: Buffer, version: Buffer): Transaction {
   // Common header: header (4) + nVersionGroupId (4) + nConsensusBranchId (4) + nExpiryHeight (4)
@@ -459,6 +501,9 @@ function splitZcashV7Transaction(transaction: Buffer, version: Buffer): Transact
     );
   }
   const consensusBranchId = transaction.slice(8, 12);
+  if (consensusBranchId.readUInt32LE(0) === 0) {
+    throw new Error("splitTransaction: Zcash v7 consensusBranchId must be non-zero");
+  }
   const nExpiryHeight = transaction.slice(12, 16);
 
   let offset = 16;
@@ -466,6 +511,11 @@ function splitZcashV7Transaction(transaction: Buffer, version: Buffer): Transact
   const effectTypes = new Set<number>();
 
   const recordBundleId = (bundleType: number, bundleVariant: number): void => {
+    if (bundleType === V7_BUNDLE_TYPE_TRANSPARENT && bundleVariant !== V7_BUNDLE_VARIANT_0) {
+      throw new Error(
+        `splitTransaction: unsupported Zcash v7 transparent bundle variant ${bundleVariant}`,
+      );
+    }
     const existing = variantsByType.get(bundleType);
     if (existing !== undefined && existing !== bundleVariant) {
       throw new Error("splitTransaction: inconsistent Zcash v7 bundle variant across maps");
@@ -474,13 +524,13 @@ function splitZcashV7Transaction(transaction: Buffer, version: Buffer): Transact
   };
 
   // 1. mValuePoolDeltas
-  const [deltaCount, deltaCountLen] = readV7Varint(transaction, offset);
+  const [deltaCount, deltaCountLen] = readV7CompactSize(transaction, offset);
   offset += deltaCountLen;
   let prevType: number | undefined;
   for (let i = 0; i < deltaCount; i++) {
-    const [bundleType, typeLen] = readV7Varint(transaction, offset);
+    const [bundleType, typeLen] = readV7CompactSize(transaction, offset);
     offset += typeLen;
-    const [bundleVariant, variantLen] = readV7Varint(transaction, offset);
+    const [bundleVariant, variantLen] = readV7CompactSize(transaction, offset);
     offset += variantLen;
     if (prevType !== undefined && bundleType <= prevType) {
       throw new Error("splitTransaction: Zcash v7 mValuePoolDeltas not strictly increasing");
@@ -502,13 +552,13 @@ function splitZcashV7Transaction(transaction: Buffer, version: Buffer): Transact
   let pqInputCount = 0;
   let hasTransparentInputs = false;
 
-  const [effectCount, effectCountLen] = readV7Varint(transaction, offset);
+  const [effectCount, effectCountLen] = readV7CompactSize(transaction, offset);
   offset += effectCountLen;
   prevType = undefined;
   for (let i = 0; i < effectCount; i++) {
-    const [bundleType, typeLen] = readV7Varint(transaction, offset);
+    const [bundleType, typeLen] = readV7CompactSize(transaction, offset);
     offset += typeLen;
-    const [bundleVariant, variantLen] = readV7Varint(transaction, offset);
+    const [bundleVariant, variantLen] = readV7CompactSize(transaction, offset);
     offset += variantLen;
     if (prevType !== undefined && bundleType <= prevType) {
       throw new Error("splitTransaction: Zcash v7 mEffectBundles not strictly increasing");
@@ -517,17 +567,22 @@ function splitZcashV7Transaction(transaction: Buffer, version: Buffer): Transact
     recordBundleId(bundleType, bundleVariant);
     effectTypes.add(bundleType);
 
-    const [payloadLen, payloadLenSize] = readV7Varint(transaction, offset);
+    const [payloadLen, payloadLenSize] = readV7CompactSize(transaction, offset);
     offset += payloadLenSize;
     ensureV7Range(transaction, offset, payloadLen);
     const payload = transaction.subarray(offset, offset + payloadLen);
     offset += payloadLen;
 
-    if (bundleType === V7_BUNDLE_TYPE_TRANSPARENT && bundleVariant === V7_BUNDLE_VARIANT_0) {
+    if (bundleType === V7_BUNDLE_TYPE_TRANSPARENT) {
+      if (bundleVariant !== V7_BUNDLE_VARIANT_0) {
+        throw new Error(
+          `splitTransaction: unsupported Zcash v7 transparent bundle variant ${bundleVariant}`,
+        );
+      }
       let pos = 0;
 
       // Legacy transparent inputs (prevout + sequence; scriptSig lives in mAuthBundles).
-      const [legacyInCount, legacyInCountLen] = readV7Varint(payload, pos);
+      const [legacyInCount, legacyInCountLen] = readV7CompactSize(payload, pos);
       pos += legacyInCountLen;
       for (let j = 0; j < legacyInCount; j++) {
         ensureV7Range(payload, pos, 40);
@@ -544,13 +599,13 @@ function splitZcashV7Transaction(transaction: Buffer, version: Buffer): Transact
       }
 
       // Legacy transparent outputs (value + scriptPubKey).
-      const [legacyOutCount, legacyOutCountLen] = readV7Varint(payload, pos);
+      const [legacyOutCount, legacyOutCountLen] = readV7CompactSize(payload, pos);
       pos += legacyOutCountLen;
       for (let j = 0; j < legacyOutCount; j++) {
         ensureV7Range(payload, pos, 8);
         const amount = Buffer.from(payload.subarray(pos, pos + 8));
         pos += 8;
-        const [scriptLen, scriptLenSize] = readV7Varint(payload, pos);
+        const [scriptLen, scriptLenSize] = readV7CompactSize(payload, pos);
         pos += scriptLenSize;
         ensureV7Range(payload, pos, scriptLen);
         const script = Buffer.from(payload.subarray(pos, pos + scriptLen));
@@ -558,14 +613,16 @@ function splitZcashV7Transaction(transaction: Buffer, version: Buffer): Transact
         outputs.push({ amount, script });
       }
 
-      // PQ transparent inputs & outputs (skipped; legacy transparent callers only need legacy vin/vout).
-      const [pqInCount, pqInCountLen] = readV7Varint(payload, pos);
+      // PQ transparent inputs & outputs (`librustzcash`/Zebra proposed ZIP-248
+      // PQ-transparent extension): structurally validated and skipped because
+      // legacy transparent callers only consume legacy vin/vout.
+      const [pqInCount, pqInCountLen] = readV7CompactSize(payload, pos);
       pos += pqInCountLen;
       ensureV7Range(payload, pos, pqInCount * V7_PQ_INPUT_SIZE);
       pos += pqInCount * V7_PQ_INPUT_SIZE;
       pqInputCount = pqInCount;
 
-      const [pqOutCount, pqOutCountLen] = readV7Varint(payload, pos);
+      const [pqOutCount, pqOutCountLen] = readV7CompactSize(payload, pos);
       pos += pqOutCountLen;
       ensureV7Range(payload, pos, pqOutCount * V7_PQ_OUTPUT_SIZE);
       pos += pqOutCount * V7_PQ_OUTPUT_SIZE;
@@ -588,14 +645,14 @@ function splitZcashV7Transaction(transaction: Buffer, version: Buffer): Transact
   }
 
   // 3. mAuthBundles
-  const [authCount, authCountLen] = readV7Varint(transaction, offset);
+  const [authCount, authCountLen] = readV7CompactSize(transaction, offset);
   offset += authCountLen;
   prevType = undefined;
   let sawTransparentAuth = false;
   for (let i = 0; i < authCount; i++) {
-    const [bundleType, typeLen] = readV7Varint(transaction, offset);
+    const [bundleType, typeLen] = readV7CompactSize(transaction, offset);
     offset += typeLen;
-    const [bundleVariant, variantLen] = readV7Varint(transaction, offset);
+    const [bundleVariant, variantLen] = readV7CompactSize(transaction, offset);
     offset += variantLen;
     if (prevType !== undefined && bundleType <= prevType) {
       throw new Error("splitTransaction: Zcash v7 mAuthBundles not strictly increasing");
@@ -606,17 +663,22 @@ function splitZcashV7Transaction(transaction: Buffer, version: Buffer): Transact
       throw new Error("splitTransaction: Zcash v7 auth bundle without matching effect bundle");
     }
 
-    const [payloadLen, payloadLenSize] = readV7Varint(transaction, offset);
+    const [payloadLen, payloadLenSize] = readV7CompactSize(transaction, offset);
     offset += payloadLenSize;
     ensureV7Range(transaction, offset, payloadLen);
     const payload = transaction.subarray(offset, offset + payloadLen);
     offset += payloadLen;
 
-    if (bundleType === V7_BUNDLE_TYPE_TRANSPARENT && bundleVariant === V7_BUNDLE_VARIANT_0) {
+    if (bundleType === V7_BUNDLE_TYPE_TRANSPARENT) {
+      if (bundleVariant !== V7_BUNDLE_VARIANT_0) {
+        throw new Error(
+          `splitTransaction: unsupported Zcash v7 transparent bundle variant ${bundleVariant}`,
+        );
+      }
       sawTransparentAuth = true;
       let pos = 0;
       for (let j = 0; j < inputs.length; j++) {
-        const [sighashInfoLen, sighashInfoLenSize] = readV7Varint(payload, pos);
+        const [sighashInfoLen, sighashInfoLenSize] = readV7CompactSize(payload, pos);
         pos += sighashInfoLenSize;
         if (sighashInfoLen === 0) {
           throw new Error("splitTransaction: empty Zcash v7 sighashInfo");
@@ -624,14 +686,14 @@ function splitZcashV7Transaction(transaction: Buffer, version: Buffer): Transact
         ensureV7Range(payload, pos, sighashInfoLen);
         pos += sighashInfoLen;
 
-        const [scriptLen, scriptLenSize] = readV7Varint(payload, pos);
+        const [scriptLen, scriptLenSize] = readV7CompactSize(payload, pos);
         pos += scriptLenSize;
         ensureV7Range(payload, pos, scriptLen);
         inputs[j].script = Buffer.from(payload.subarray(pos, pos + scriptLen));
         pos += scriptLen;
       }
       for (let j = 0; j < pqInputCount; j++) {
-        const [sighashInfoLen, sighashInfoLenSize] = readV7Varint(payload, pos);
+        const [sighashInfoLen, sighashInfoLenSize] = readV7CompactSize(payload, pos);
         pos += sighashInfoLenSize;
         if (sighashInfoLen === 0) {
           throw new Error("splitTransaction: empty Zcash v7 PQ sighashInfo");
@@ -639,7 +701,7 @@ function splitZcashV7Transaction(transaction: Buffer, version: Buffer): Transact
         ensureV7Range(payload, pos, sighashInfoLen);
         pos += sighashInfoLen;
 
-        const [scriptLen, scriptLenSize] = readV7Varint(payload, pos);
+        const [scriptLen, scriptLenSize] = readV7CompactSize(payload, pos);
         pos += scriptLenSize;
         ensureV7Range(payload, pos, scriptLen);
         pos += scriptLen;

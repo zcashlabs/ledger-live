@@ -41,6 +41,26 @@ export async function getTrustedInput(
     throw new Error("getTrustedInput: locktime & outputs is expected");
   }
 
+  const isZcash = additionals.includes("zcash");
+  if (isZcash) {
+    // The counter stream below is a v4/v5 shape: sapling spends, sapling outputs,
+    // orchard actions. A v6 (ZIP-229) needs a fourth counter for Ironwood actions
+    // (and splitTransaction leaves v6 shielded sections unparsed by design), while
+    // a v7 (ZIP-248) replaces the v5/v6 layout with per-bundle TLV digests. Reject
+    // both before sending any APDU so the device never receives a partial stream.
+    if (transaction.version.equals(zCashV6Version)) {
+      throw new Error(
+        "getTrustedInput: Zcash v6 transactions are not supported; sign them through the Zcash signer kit, which consumes the raw transaction bytes",
+      );
+    }
+
+    if (transaction.version.equals(zCashV7Version)) {
+      throw new Error(
+        "getTrustedInput: Zcash v7 (ZIP-248) trusted inputs are not supported by legacy hw-app-btc",
+      );
+    }
+  }
+
   const isDecred = additionals.includes("decred");
 
   const processScriptBlocks = async (script, sequence?: Buffer) => {
@@ -78,7 +98,6 @@ export async function getTrustedInput(
 
   const processWholeScriptBlock = block => getTrustedInputRaw(transport, block);
 
-  const isZcash = additionals.includes("zcash");
   // NOTE: this isn't necessary as consensusBranchId is only set when the transaction is a zcash tx
   // but better safe than sorry
   const zCashConsensusBranchId = transaction.consensusBranchId || Buffer.alloc(0);
@@ -118,24 +137,6 @@ export async function getTrustedInput(
   }
 
   if (isZcash) {
-    // The counter stream below is a v4/v5 shape: sapling spends, sapling outputs,
-    // orchard actions. A v6 (ZIP-229) needs a fourth counter for the Ironwood
-    // actions, which this stream cannot express, and splitTransaction leaves a v6
-    // shielded section unparsed by design — so the optional chaining below would
-    // emit three zeroes and no bundles. The device would then read its fourth
-    // CompactSize out of the trailing data and derive a wrong transaction id.
-    if (transaction.version.equals(zCashV6Version)) {
-      throw new Error(
-        "getTrustedInput: Zcash v6 transactions are not supported; sign them through the Zcash signer kit, which consumes the raw transaction bytes",
-      );
-    }
-
-    if (transaction.version.equals(zCashV7Version)) {
-      throw new Error(
-        "getTrustedInput: Zcash v7 transactions are not supported; sign them through the Zcash signer kit, which consumes the raw transaction bytes",
-      );
-    }
-
     const data = Buffer.concat([
       createVarint(transaction.sapling?.vSpendsSapling.length || 0),
       createVarint(transaction.sapling?.vOutputSapling.length || 0),

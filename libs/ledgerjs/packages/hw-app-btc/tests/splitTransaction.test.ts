@@ -484,6 +484,31 @@ output 1: amount 0e532a0000000000 script 76a9144cd6509f71020b6a9e890bef43c4d5e61
     expect(tx.orchard).toBeUndefined();
   });
 
+  test("Zcash NU8 v7 PQ-only transparent transaction (ZIP-248 + PQ extension)", async () => {
+    const transport = await openTransportReplayer(RecordStore.fromString(""));
+    const btc = new Btc({ transport, currency: "zcash" });
+
+    // Canonical PQ-only vector from `librustzcash` `v7::tests::pq_vectors::PQ_ONLY_TX`:
+    // 0 legacy inputs, 0 legacy outputs, 2 PQ inputs, 2 PQ outputs, lock_time 0x002dc6b6.
+    const hex =
+      "0700008020a387879230e14264000000020000f40100000000000005000cfeffffffffffff010000" +
+      "ac000002020202020202020202020202020202020202020202020202020202020202020205000000" +
+      "feffffff030303030303030303030303030303030303030303030303030303030303030301000000" +
+      "00000000029001000000000000000111111111111111111111111111111111111111111111111111" +
+      "11111111111111580200000000000000012222222222222222222222222222222222222222222222" +
+      "222222222222222222b6c62d000100000d01000502aabb01510100020151";
+
+    const tx = btc.splitTransaction(hex, true, true, ["zcash", "sapling"]);
+
+    expect(tx.version.toString("hex")).toBe("07000080");
+    expect(tx.nVersionGroupId?.toString("hex")).toBe("20a38787");
+    expect(tx.consensusBranchId?.toString("hex")).toBe("9230e142");
+    expect(tx.nExpiryHeight?.toString("hex")).toBe("64000000");
+    expect(tx.locktime?.toString("hex")).toBe("b6c62d00");
+    expect(tx.inputs.length).toBe(0);
+    expect(tx.outputs?.length).toBe(0);
+  });
+
   test("Zcash v7 with a foreign version group id is rejected", async () => {
     const transport = await openTransportReplayer(RecordStore.fromString(""));
     const btc = new Btc({ transport, currency: "zcash" });
@@ -491,6 +516,60 @@ output 1: amount 0e532a0000000000 script 76a9144cd6509f71020b6a9e890bef43c4d5e61
     const badGroupHex = "0700008098b684d89230e14200000000000000";
     expect(() => btc.splitTransaction(badGroupHex, true, true, ["zcash", "sapling"])).toThrow(
       /unexpected Zcash v7 version group id 98b684d8/,
+    );
+  });
+
+  test("Zcash v7 with zero consensusBranchId is rejected", async () => {
+    const transport = await openTransportReplayer(RecordStore.fromString(""));
+    const btc = new Btc({ transport, currency: "zcash" });
+
+    const zeroBranchHex = "0700008020a387870000000000000000000000";
+    expect(() => btc.splitTransaction(zeroBranchHex, true, true, ["zcash", "sapling"])).toThrow(
+      /consensusBranchId must be non-zero/,
+    );
+  });
+
+  test("Zcash v7 with overflowing or negative-signed varint is rejected", async () => {
+    const transport = await openTransportReplayer(RecordStore.fromString(""));
+    const btc = new Btc({ transport, currency: "zcash" });
+
+    // `fe 00 00 00 80` is 0x80000000 (2^31), which signed `<< 24` turns negative.
+    const overflowingCountHex = "0700008020a387879230e14200000000" + "fe00000080" + "00" + "00";
+    expect(() =>
+      btc.splitTransaction(overflowingCountHex, true, true, ["zcash", "sapling"]),
+    ).toThrow(/CompactSize .* exceeds maximum/);
+
+    // 64-bit `0xff` encoding (> 0xffffffff) also exceeds 0x02000000.
+    const u64CountHex = "0700008020a387879230e14200000000" + "ff0000000001000000" + "00" + "00";
+    expect(() => btc.splitTransaction(u64CountHex, true, true, ["zcash", "sapling"])).toThrow(
+      /CompactSize exceeds maximum/,
+    );
+  });
+
+  test("Zcash v7 with non-canonical CompactSize is rejected", async () => {
+    const transport = await openTransportReplayer(RecordStore.fromString(""));
+    const btc = new Btc({ transport, currency: "zcash" });
+
+    const cases = [
+      "0700008020a387879230e14200000000" + "fd0000" + "00" + "00",
+      "0700008020a387879230e14200000000" + "feffff0000" + "00" + "00",
+      "0700008020a387879230e14200000000" + "ffffffffff00000000" + "00" + "00",
+    ];
+    for (const hex of cases) {
+      expect(() => btc.splitTransaction(hex, true, true, ["zcash", "sapling"])).toThrow(
+        /non-canonical Zcash v7 CompactSize/,
+      );
+    }
+  });
+
+  test("Zcash v7 with unknown transparent bundle variant (0, 1) is rejected", async () => {
+    const transport = await openTransportReplayer(RecordStore.fromString(""));
+    const btc = new Btc({ transport, currency: "zcash" });
+
+    // mValuePoolDeltas: 0; mEffectBundles: 1 entry with (type=0, variant=1, len=1, 0xaa); mAuthBundles: 0.
+    const unknownVariantHex = "0700008020a387879230e14200000000" + "00" + "01000101aa" + "00";
+    expect(() => btc.splitTransaction(unknownVariantHex, true, true, ["zcash", "sapling"])).toThrow(
+      /unsupported Zcash v7 transparent bundle variant 1/,
     );
   });
 
