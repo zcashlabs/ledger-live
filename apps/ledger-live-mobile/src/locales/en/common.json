@@ -2834,11 +2834,11 @@
     "karaoke": {
       "tapToContinue": "Tap to continue",
       "intro": {
-        "takeControl": "You’re about to take control.",
-        "keysStayWithYou": "Your keys stay with you.",
-        "nothingMoves": "Nothing moves without your say.",
-        "setUp": "Let’s set it up.",
-        "cta": "Check your device"
+        "takeControl": "Your Ledger device is connected.",
+        "keysStayWithYou": "Now, let’s make it yours.",
+        "nothingMoves": "First, a quick Genuine Check.",
+        "setUp": "It cryptographically verifies your Ledger OS™ authenticity.",
+        "cta": "Start Genuine Check"
       },
       "recover": {
         "tooManyBackups": "There’s no such thing as too many backups.",
@@ -2945,15 +2945,15 @@
     "setup": {
       "title": "Continue on your Ledger device",
       "checks": {
-        "title": "Genuine & OS check",
-        "description": "Verifying your device",
-        "successDescription": "Your device is genuine and safe to use",
-        "notUpToDateDescription": "Your device is not up-to-date"
+        "title": "Ledger Genuine Check",
+        "description": "Verifying your device…",
+        "successDescription": "Ledger OS checked and up to date",
+        "notUpToDateDescription": "Ledger OS checked but not up to date"
       },
       "genuine": {
         "title": "Ledger Genuine Check",
-        "description": "Confirming Ledger OS is safe to use.",
-        "successDescription": "Ledger OS is genuine and safe to use."
+        "description": "Verifying your device…",
+        "successDescription": "Ledger OS checked."
       },
       "osCheck": {
         "title": "Ledger OS version check",
@@ -4093,6 +4093,9 @@
       "offline": "You’re offline. Please check your connection"
     }
   },
+  "borrowAssetCta": {
+    "loanTitle": "Borrow {{ticker}}"
+  },
   "servicesEntryPoints": {
     "perps": {
       "title": "Perps",
@@ -5158,6 +5161,58 @@
       "userId": {
         "title": "User ID",
         "copied": "Copied"
+      },
+      "infoState": {
+        "intro": "Local playground for the reusable info-state component.",
+        "controls": "Playground controls",
+        "sections": {
+          "preset": "Preset",
+          "size": "Size",
+          "visibility": "Visibility",
+          "copyStress": "Copy stress"
+        },
+        "presets": {
+          "illustration": "Illustration",
+          "spot": "Spot",
+          "success": "Success",
+          "error": "Error",
+          "info": "Info",
+          "text": "Text"
+        },
+        "visibility": {
+          "title": "Title",
+          "description": "Description",
+          "banner": "Banner",
+          "primaryCta": "Primary CTA",
+          "secondaryCta": "Secondary CTA"
+        },
+        "copyStress": {
+          "longTitle": "Long title",
+          "longDescription": "Long description"
+        },
+        "toggle": {
+          "on": "{{label}}: On",
+          "off": "{{label}}: Off"
+        },
+        "openPreview": "Open preview",
+        "openCyclePreview": "Open tone cycle preview",
+        "preview": {
+          "title": "{{preset}} state title",
+          "description": "Use this component for focused feedback and next-step guidance.",
+          "longTitle": "A longer title that validates the centered heading behavior when the info state is used in compact desktop surfaces",
+          "longDescription": "This longer description intentionally spans several lines in constrained desktop dialogs. It helps validate the body copy line height, centered alignment, vertical rhythm, and the transition into banners and actions.",
+          "banner": {
+            "title": "Important information",
+            "description": "This optional banner sits before the action stack."
+          },
+          "primaryCta": "Primary action",
+          "secondaryCta": "Secondary action"
+        },
+        "cycle": {
+          "title": "{{preset}} state",
+          "description": "Tap the primary action to cycle to the next tone without closing the preview.",
+          "next": "Next: {{preset}}"
+        }
       },
       "jsEngine": {
         "title": "JS Engine"
@@ -10702,7 +10757,6 @@
           "1D": "1 day",
           "7D": "1 week",
           "30D": "1 month",
-          "6M": "6 months",
           "1Y": "1 year"
         }
       },
@@ -11823,6 +11877,7 @@
         "1m": "1 month",
         "6m": "6 months",
         "1y": "1 year",
+        "5y": "5 years",
         "all": "All time"
       },
       "range": {
@@ -11831,6 +11886,7 @@
         "1m": "1M",
         "6m": "6M",
         "1y": "1Y",
+        "5y": "5Y",
         "all": "ALL"
       },
       "chart": {

@@ -3,7 +3,7 @@ import { useSelector } from "LLD/hooks/redux";
 import { withDevice } from "@ledgerhq/live-common/hw/deviceAccess";
 import { execWithTransport } from "@ledgerhq/live-common/device/use-cases/execWithTransport";
 import { DeviceInfo, FirmwareUpdateContext } from "@ledgerhq/types-live";
-import { ExecArgs, ListAppsResult } from "@ledgerhq/live-common/apps/types";
+import { ExecArgs, InstalledItem, ListAppsResult } from "@ledgerhq/live-common/apps/types";
 import { distribute, initState } from "@ledgerhq/live-common/apps/logic";
 import { mockExecWithInstalledContext } from "@ledgerhq/live-common/apps/mock";
 import { getLatestFirmwareForDeviceUseCase } from "@ledgerhq/live-common/device/use-cases/getLatestFirmwareForDeviceUseCase";
@@ -12,6 +12,7 @@ import DeviceDashboard from "./DeviceDashboard";
 import { TrackScreen } from "@shared/analytics-react";
 import Box from "~/renderer/components/Box";
 import FirmwareUpdate from "./FirmwareUpdate";
+import { OsUpdateEntry } from "LLD/features/OsUpdate/components/OsUpdateEntry";
 import { getCurrentDevice } from "~/renderer/reducers/devices";
 import { getEnv } from "@shared/env";
 import { context as drawerContext } from "~/renderer/drawers/Provider";
@@ -43,11 +44,13 @@ const Dashboard = ({
   onFirmwareError,
 }: Props) => {
   const appsBackupEnabled = useFeature("enableAppsBackup");
+  const isOsUpdatesEnabled = useFeature("ldmkOsUpdates")?.enabled ?? false;
   const { search } = useLocation();
   const storage = useAppDataStorageProvider();
   const { state: drawerState } = useContext(drawerContext);
   const currentDevice = useSelector(getCurrentDevice);
   const [preventResetOnDeviceChange, setPreventResetOnDeviceChange] = useState(false);
+  const [isOsUpdateFlowOpen, setIsOsUpdateFlowOpen] = useState(false);
   const deviceChangedWhenResetPrevented = useRef(false);
   const [firmware, setFirmware] = useState<FirmwareUpdateContext | null>(null);
   const [firmwareError, setFirmwareError] = useState(null);
@@ -81,6 +84,11 @@ const Dashboard = ({
       return;
     }
 
+    // The new OS update flow reboots the device and is not hosted in a drawer
+    if (isOsUpdateFlowOpen) {
+      return;
+    }
+
     // We need to reset under the following conditions:
     // - If a device is unplugged and reset is not prevented
     // - If a disconnection happens during a reset prevention period
@@ -88,7 +96,14 @@ const Dashboard = ({
     if (!currentDevice || deviceChangedWhenResetPrevented.current) {
       onReset(appsToRestore);
     }
-  }, [appsToRestore, onReset, preventResetOnDeviceChange, currentDevice, drawerState.open]);
+  }, [
+    appsToRestore,
+    onReset,
+    preventResetOnDeviceChange,
+    isOsUpdateFlowOpen,
+    currentDevice,
+    drawerState.open,
+  ]);
 
   const exec = useMemo(
     () =>
@@ -116,6 +131,33 @@ const Dashboard = ({
     const d = distribute(initState(result));
     return d.totalAppsBytes / d.appsSpaceBytes;
   }, [result]);
+  const renderFirmwareUpdate = (disableFirmwareUpdate?: boolean, installed?: InstalledItem[]) =>
+    isOsUpdatesEnabled ? (
+      <OsUpdateEntry
+        device={device}
+        deviceInfo={deviceInfo}
+        disabled={!!disableFirmwareUpdate}
+        openOnMount={openFirmwareUpdate}
+        setPreventResetOnDeviceChange={setPreventResetOnDeviceChange}
+        setIsOsUpdateFlowOpen={setIsOsUpdateFlowOpen}
+        onReset={onReset}
+      />
+    ) : (
+      <FirmwareUpdate
+        device={device}
+        deviceInfo={deviceInfo}
+        firmware={firmware}
+        error={firmwareError}
+        setPreventResetOnDeviceChange={setPreventResetOnDeviceChange}
+        disableFirmwareUpdate={disableFirmwareUpdate}
+        installed={installed}
+        onReset={onReset}
+        openFirmwareUpdate={openFirmwareUpdate}
+        onUpdateCancelled={onUpdateCancelled}
+        shouldReloadManagerOnUpdateRefused={shouldReloadManagerOnUpdateRefused}
+      />
+    );
+
   return (
     <Box flow={4} selectable>
       <TrackScreen
@@ -136,32 +178,12 @@ const Dashboard = ({
           result={result}
           appsToRestore={appsToRestore}
           exec={exec}
-          renderFirmwareUpdateBanner={({ disableFirmwareUpdate, installed }) => (
-            <FirmwareUpdate
-              device={device}
-              deviceInfo={deviceInfo}
-              firmware={firmware}
-              error={firmwareError}
-              setPreventResetOnDeviceChange={setPreventResetOnDeviceChange}
-              disableFirmwareUpdate={disableFirmwareUpdate}
-              installed={installed}
-              onReset={onReset}
-              openFirmwareUpdate={openFirmwareUpdate}
-            />
-          )}
+          renderFirmwareUpdateBanner={({ disableFirmwareUpdate, installed }) =>
+            renderFirmwareUpdate(disableFirmwareUpdate, installed)
+          }
         />
       ) : (
-        <FirmwareUpdate
-          device={device}
-          deviceInfo={deviceInfo}
-          firmware={firmware}
-          error={firmwareError}
-          setPreventResetOnDeviceChange={setPreventResetOnDeviceChange}
-          onReset={onReset}
-          openFirmwareUpdate={openFirmwareUpdate}
-          onUpdateCancelled={onUpdateCancelled}
-          shouldReloadManagerOnUpdateRefused={shouldReloadManagerOnUpdateRefused}
-        />
+        renderFirmwareUpdate()
       )}
     </Box>
   );

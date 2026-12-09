@@ -3,6 +3,14 @@ import {
   type SettingsAssetManagementState,
 } from "@domain/entity-settings-asset-management";
 import {
+  settingsPrivacyInitialState,
+  type SettingsPrivacyState,
+} from "@features/platform-settings-privacy";
+import {
+  settingsThemeInitialState,
+  type SettingsThemeState,
+} from "@features/platform-settings-theme";
+import {
   settingsSecurityInitialState,
   type SettingsSecurityState,
 } from "@domain/entity-settings-security";
@@ -102,15 +110,24 @@ const mockedSetKey = jest.mocked(setKey);
 
 const savedSettingsOf = (state: FakeState) => ({
   ...state.settings,
+  theme: "dark",
   discreetMode: state.settingsSecurity.hideBalance,
   mevProtection: state.settingsSecurity.mevProtection,
   autoLockTimeout: state.settingsSecurity.autoLockTimeout,
   ...state.settingsAssetManagement,
+  shareAnalytics: false,
+  sharePersonalizedRecommandations: false,
+  crashReporting: true,
+  analyticsConsentInfo: { consentDate: null, privacyPolicyVersion: null },
+  lastAnalyticsConsentDate: null,
+  privacyPolicyVersion: null,
 });
 
 type FakeState = {
   accountAnalyticsIntroduction: AccountAnalyticsIntroductionState;
   settings: { loaded: boolean; starredMarketCoins: string[] };
+  settingsPrivacy: SettingsPrivacyState;
+  settingsTheme: SettingsThemeState;
   settingsSecurity: SettingsSecurityState;
   settingsAssetManagement: SettingsAssetManagementState;
   market: Record<string, unknown>;
@@ -151,6 +168,8 @@ type FakeState = {
 const baseState = (): FakeState => ({
   accountAnalyticsIntroduction: { hasDismissed: false, isEligible: null },
   settings: { loaded: true, starredMarketCoins: [] },
+  settingsPrivacy: settingsPrivacyInitialState,
+  settingsTheme: settingsThemeInitialState,
   settingsSecurity: settingsSecurityInitialState,
   settingsAssetManagement: settingsAssetManagementInitialState,
   market: { currentPage: 1 },

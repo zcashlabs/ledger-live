@@ -10,6 +10,11 @@ import {
   settingsNotificationsInitialState,
 } from "@domain/entity-settings-notifications";
 import {
+  restoreSettingsPrivacy,
+  settingsPrivacyInitialState,
+} from "@features/platform-settings-privacy";
+import { restoreSettingsTheme, settingsThemeInitialState } from "@features/platform-settings-theme";
+import {
   restoreSettingsSecurity,
   settingsSecurityInitialState,
 } from "@domain/entity-settings-security";
@@ -39,6 +44,8 @@ export function useMobileDebugResetActions() {
           dispatch(restoreSettingsSecurity(settingsSecurityInitialState));
           dispatch(setNotifications(settingsNotificationsInitialState));
           dispatch(restoreSettingsAssetManagement(settingsAssetManagementInitialState));
+          dispatch(restoreSettingsPrivacy(settingsPrivacyInitialState));
+          dispatch(restoreSettingsTheme(settingsThemeInitialState));
         }),
       forgetDevices: () => confirmDestructiveOperation(() => dispatch(forgetAllKnownDevices())),
     }),

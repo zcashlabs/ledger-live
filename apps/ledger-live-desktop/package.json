@@ -13,7 +13,7 @@
   "license": "MIT",
   "private": true,
   "main": "./.webpack/main.bundle.js",
-  "version": "4.31.0",
+  "version": "4.32.0",
   "scripts": {
     "start:prod": "electron ./.webpack/main.bundle.js",
     "start": "cross-env NODE_ENV=development node ./tools/main-rspack.mts",
@@ -192,6 +192,8 @@
     "@features/platform-pay-analytics": "workspace:^",
     "@features/platform-predictions": "workspace:^",
     "@features/platform-quick-actions": "workspace:^",
+    "@features/platform-settings-privacy": "workspace:^",
+    "@features/platform-settings-theme": "workspace:^",
     "@features/platform-style": "workspace:^",
     "@features/platform-intent-verify-address": "workspace:^",
     "@features/platform-intent-wallet-sync": "workspace:^",

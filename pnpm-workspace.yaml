@@ -75,17 +75,17 @@ catalog:
   "@ledgerhq/live-currency-format": 0.17.1
   "@ledgerhq/domain-service": 1.10.1
   "@ledgerhq/evm-tools": 2.1.1
-  "@ledgerhq/lumen-design-core": 0.1.38
-  "@ledgerhq/lumen-lint-plugin": 0.1.6
-  "@ledgerhq/lumen-ui-react": 0.1.77
-  "@ledgerhq/lumen-ui-rnative": 0.1.78
-  "@ledgerhq/lumen-utils-shared": 0.1.20
+  "@ledgerhq/lumen-design-core": 0.1.39
+  "@ledgerhq/lumen-lint-plugin": 0.1.8
+  "@ledgerhq/lumen-ui-react": 0.1.79
+  "@ledgerhq/lumen-ui-rnative": 0.1.80
+  "@ledgerhq/lumen-utils-shared": 0.1.22
   # Wallet API
-  "@ledgerhq/wallet-api-client": 1.19.0
-  "@ledgerhq/wallet-api-client-react": 1.4.39
-  "@ledgerhq/wallet-api-core": 2.5.0
-  "@ledgerhq/wallet-api-server": 3.8.0
-  "@ledgerhq/wallet-api-simulator": 2.4.4
+  "@ledgerhq/wallet-api-client": 1.19.1
+  "@ledgerhq/wallet-api-client-react": 1.4.40
+  "@ledgerhq/wallet-api-core": 2.6.0
+  "@ledgerhq/wallet-api-server": 3.8.1
+  "@ledgerhq/wallet-api-simulator": 2.4.5
   "@ledgerhq/zcash-utils": 2.11.0
   "@ledgerhq/zcash-utils-darwin-arm64": 2.11.0
   "@ledgerhq/zcash-utils-darwin-x64": 2.11.0
@@ -261,12 +261,12 @@ catalog:
   rimraf: 4.4.1
   zx: 8.8.5
   # Modules published by coin-modules
-  "@ledgerhq/coin-evm": 19.3.7
+  "@ledgerhq/coin-evm": 19.3.10
   "@ledgerhq/coin-hypercore": 4.2.4
   "@ledgerhq/coin-module-framework": 13.6.0
   "@ledgerhq/coin-stellar": 12.3.7
   "@ledgerhq/coin-tezos": 14.3.5
-  "@ledgerhq/coin-xrp": 13.11.2
+  "@ledgerhq/coin-xrp": 13.11.3
 
 minimumReleaseAge: 3000
 minimumReleaseAgeExclude:

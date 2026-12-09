@@ -34,6 +34,14 @@ import settingsAssetManagement, {
   settingsAssetManagementInitialState,
   type SettingsAssetManagementState,
 } from "@domain/entity-settings-asset-management";
+import settingsPrivacy, {
+  settingsPrivacyInitialState,
+  type SettingsPrivacyState,
+} from "@features/platform-settings-privacy";
+import settingsTheme, {
+  settingsThemeInitialState,
+  type SettingsThemeState,
+} from "@features/platform-settings-theme";
 import settingsSecurity, {
   settingsSecurityInitialState,
   type SettingsSecurityState,
@@ -139,7 +147,9 @@ export type State = LLDRTKApiState & {
   predictions: PredictionsState;
   settings: SettingsState;
   settingsAssetManagement: SettingsAssetManagementState;
+  settingsPrivacy: SettingsPrivacyState;
   settingsSecurity: SettingsSecurityState;
+  settingsTheme: SettingsThemeState;
   trustchain: TrustchainStore;
   UI: UIState;
   wallet: WalletState;
@@ -203,6 +213,12 @@ const appReducer = combineReducers({
     restoreDebugSettings.match(action)
       ? settingsAssetManagementInitialState
       : settingsAssetManagement(state, action),
+  settingsPrivacy: (state: SettingsPrivacyState | undefined, action: UnknownAction) =>
+    restoreDebugSettings.match(action)
+      ? settingsPrivacyInitialState
+      : settingsPrivacy(state, action),
+  settingsTheme: (state: SettingsThemeState | undefined, action: UnknownAction) =>
+    restoreDebugSettings.match(action) ? settingsThemeInitialState : settingsTheme(state, action),
   settingsSecurity: (state: SettingsSecurityState | undefined, action: UnknownAction) =>
     restoreDebugSettings.match(action)
       ? settingsSecurityInitialState

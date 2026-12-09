@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { savedThemeToTheme, setTheme as setThemeAction } from "@features/platform-settings-theme";
 import {
   setFilterTokenOperationsZeroAmount,
   setHideEmptyTokenAccounts,
@@ -7,12 +8,10 @@ import {
 import { useDispatch, useSelector } from "LLD/hooks/redux";
 import type { AppDispatch } from "~/state-manager/configureStore";
 import { useTranslation } from "react-i18next";
-import { createAction } from "@reduxjs/toolkit";
 import { DeviceModelId } from "@ledgerhq/devices";
 import { PortfolioRange, DeviceModelInfo, DeviceInfo } from "@ledgerhq/types-live";
 import { setEnvOnAllThreads } from "~/helpers/env";
 import {
-  AnalyticsConsentInfo,
   SettingsState as Settings,
   hideEmptyTokenAccountsSelector,
   hideSmallValueTokenOperationsSelector,
@@ -38,9 +37,6 @@ export const saveSettings: SaveSettings = payload => ({
   payload,
 });
 
-export const saveAnalyticsConsentInfo = createAction<Partial<AnalyticsConsentInfo>>(
-  "SAVE_ANALYTICS_CONSENT_INFO",
-);
 export const setCountervalueFirst = (countervalueFirst: boolean) =>
   saveSettings({
     countervalueFirst,
@@ -53,21 +49,12 @@ export const setDeveloperMode = (developerMode: boolean) =>
   saveSettings({
     developerMode,
   });
-export const setCrashReporting = (crashReporting: boolean) =>
-  saveSettings({
-    crashReporting,
-  });
-export const setShareAnalytics = (shareAnalytics: boolean) =>
-  saveSettings({
-    shareAnalytics,
-  });
-export const setSharePersonalizedRecommendations = (sharePersonalizedRecommandations: boolean) =>
-  saveSettings({
-    sharePersonalizedRecommandations,
-  });
-
-export const setAnalyticsConsentInfo = (info: Partial<AnalyticsConsentInfo>) =>
-  saveAnalyticsConsentInfo(info);
+export {
+  saveConsent as setAnalyticsConsentInfo,
+  setAnalytics as setShareAnalytics,
+  setBugReports as setCrashReporting,
+  setPersonalizedRecommendations as setSharePersonalizedRecommendations,
+} from "@features/platform-settings-privacy";
 
 export const setHasInstalledApps = (hasInstalledApps: boolean) =>
   saveSettings({
@@ -107,9 +94,7 @@ export const setLanguage = (language?: Language | null) =>
     language,
   });
 export const setTheme = (theme?: string | null) =>
-  saveSettings({
-    theme,
-  });
+  setThemeAction(savedThemeToTheme(theme, "desktop") ?? "system");
 export const setLocale = (locale: Locale) =>
   saveSettings({
     locale,

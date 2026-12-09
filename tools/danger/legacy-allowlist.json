@@ -204,6 +204,18 @@
     "ticket": "LIVE-40918"
   },
   {
+    "path": "apps/ledger-live-desktop/src/mvvm/components/DeviceConnection/",
+    "reason": "Shared device connection states until they move with the Device Intent Executor",
+    "target": "@features/platform-device-intent",
+    "ticket": "LIVE-40918"
+  },
+  {
+    "path": "apps/ledger-live-desktop/src/mvvm/components/ConnectNewDevice/",
+    "reason": "Connectivity screen until it moves with the Device Intent Executor",
+    "target": "@features/platform-device-intent",
+    "ticket": "LIVE-40918"
+  },
+  {
     "path": "apps/ledger-live-mobile/src/mvvm/features/MyWallet/views/MyWalletDeviceList/",
     "reason": "My Wallet device list until it moves with the Device Intent Executor",
     "target": "@features/platform-device-intent",
@@ -230,6 +242,12 @@
   {
     "path": "apps/ledger-live-mobile/src/mvvm/features/OsUpdate/",
     "reason": "Mobile OS update until OS update is one shared flow on the DMK",
+    "target": "@features/platform-device-os-update",
+    "ticket": "LIVE-40919"
+  },
+  {
+    "path": "apps/ledger-live-desktop/src/mvvm/features/OsUpdate/",
+    "reason": "Desktop OS update until OS update is one shared flow on the DMK",
     "target": "@features/platform-device-os-update",
     "ticket": "LIVE-40919"
   },
@@ -295,9 +313,21 @@
   },
   {
     "path": "apps/ledger-live-desktop/src/mvvm/features/DeviceOnboarding/",
+    "reason": "Desktop device onboarding host logic (OS update with apps restore). It stays in the app because it drives the renderer update modal and the device actions of live-common",
+    "target": "@features/flow-device-onboarding",
+    "ticket": "LIVE-42670"
+  },
+  {
+    "path": "apps/ledger-live-desktop/src/mvvm/features/DeviceOnboarding/",
     "reason": "Desktop device onboarding host adapter (USB connector, ports) and the adapter of the developer QA tool. The tool itself lives in @features/flow-settings-debug. They stay in the app because the flow packages import no libs/",
     "target": "@features/flow-device-onboarding",
     "ticket": "LIVE-42669"
+  },
+  {
+    "path": "apps/ledger-live-desktop/src/renderer/components/SyncOnboarding/Manual/",
+    "reason": "Legacy desktop onboarding screen, which hosts the new OS update flow, until the onboarding refactor to the new architecture",
+    "target": "@features/flow-device-onboarding",
+    "ticket": "LIVE-42050"
   },
   {
     "path": "apps/ledger-live-desktop/src/mvvm/features/Perps/",
@@ -369,6 +399,12 @@
     "path": "apps/ledger-live-desktop/src/renderer/hooks/useDeeplinking/handlers/borrow.handler.ts",
     "reason": "Deep link routing stays in the app until a deep link layer exists in the new architecture",
     "target": "features/platform/borrow",
+    "ticket": "LIVE-41047"
+  },
+  {
+    "path": "apps/ledger-live-mobile/src/mvvm/features/Borrow/",
+    "reason": "Mobile host wiring of the Borrow asset CTA (navigation, funded accounts, deeplink entry) until the Borrow flow package owns it",
+    "target": "features/flow/borrow-asset-cta",
     "ticket": "LIVE-41047"
   }
 ]
