@@ -1,7 +1,7 @@
 import { AuthSDK } from "@ledgerhq/auth";
 import { LkrpIdentityProvider } from "@ledgerhq/ledger-key-ring-protocol";
 import type { TrustchainStore } from "@ledgerhq/ledger-key-ring-protocol/store";
-import { createAuthMiddleware } from "@shared/auth";
+import { createAuthMiddleware, withAuthTimeout } from "@shared/auth";
 import { selectFeature } from "@shared/feature-flags";
 import { createPkcePairWithExpoCrypto } from "~/helpers/pkce";
 import type { State } from "~/reducers/types";
@@ -23,7 +23,9 @@ export function createMobileAuthMiddleware({
       new AuthSDK(
         { clientId: keycloakClientId, keycloakBaseUrl, keycloakRealm, disablePkce: true },
         {
-          provider: new LkrpIdentityProvider((): TrustchainStore => getState().trustchain),
+          provider: withAuthTimeout(
+            new LkrpIdentityProvider((): TrustchainStore => getState().trustchain),
+          ),
           createPkcePair: createPkcePairWithExpoCrypto,
         },
       ),

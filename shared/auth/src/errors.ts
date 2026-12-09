@@ -9,3 +9,11 @@ export class AuthProviderMissingError extends Error {
     );
   }
 }
+
+export class AuthTimeoutError extends Error {
+  override name = "AuthTimeoutError";
+
+  constructor(step: "renewal" | "sign-in", timeoutMs: number) {
+    super(`The token ${step} took longer than ${timeoutMs} ms`);
+  }
+}

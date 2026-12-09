@@ -1,7 +1,7 @@
 import { AuthSDK } from "@ledgerhq/auth";
 import { LkrpIdentityProvider } from "@ledgerhq/ledger-key-ring-protocol";
 import type { TrustchainStore } from "@ledgerhq/ledger-key-ring-protocol/store";
-import { createAuthMiddleware } from "@shared/auth";
+import { createAuthMiddleware, withAuthTimeout } from "@shared/auth";
 import { selectFeature } from "@shared/feature-flags";
 import type { State } from "~/renderer/reducers";
 import type { loadAppConfig } from "~/setup";
@@ -21,7 +21,11 @@ export function createDesktopAuthMiddleware({
     createAuthProvider: getState =>
       new AuthSDK(
         { clientId: keycloakClientId, keycloakBaseUrl, keycloakRealm, disablePkce: true },
-        { provider: new LkrpIdentityProvider((): TrustchainStore => getState().trustchain) },
+        {
+          provider: withAuthTimeout(
+            new LkrpIdentityProvider((): TrustchainStore => getState().trustchain),
+          ),
+        },
       ),
   });
 }

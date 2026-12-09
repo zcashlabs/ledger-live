@@ -79,7 +79,7 @@ const store = configureStore({
         isFeatureEnabled: state => selectFeature(state, "lwdAuth").enabled ?? false,
         createAuthProvider: getState =>
           new AuthSDK(authConfig, {
-            provider: new LkrpIdentityProvider(() => getState().trustchain),
+            provider: withAuthTimeout(new LkrpIdentityProvider(() => getState().trustchain)),
           }),
       }),
     ),
@@ -94,6 +94,12 @@ token. Without the middleware, authenticated endpoints fall back to unauthentica
 requests.
 
 A thunk reads the provider with `getAuthProvider(dispatch)`.
+
+`withAuthTimeout(provider)` bounds the provider's sign-in and token renewal to
+`AUTH_TIMEOUT_MS` each: every request waiting for a token waits for them, so a stalled
+one would hold them all. Past the limit they fail with `AuthTimeoutError`: `AuthSDK`
+signs in again after a renewal, and the request goes out without a token after a
+sign-in.
 
 ### Several providers
 
