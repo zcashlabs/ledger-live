@@ -30,6 +30,7 @@ type Props = {
   onUpdateCancelled?: () => void;
   shouldReloadManagerOnUpdateRefused?: boolean;
   onFirmwareError?: (error: Error) => void;
+  forceLegacyFirmwareUpdate?: boolean;
 };
 
 const Dashboard = ({
@@ -42,9 +43,11 @@ const Dashboard = ({
   onUpdateCancelled,
   shouldReloadManagerOnUpdateRefused,
   onFirmwareError,
+  forceLegacyFirmwareUpdate = false,
 }: Props) => {
   const appsBackupEnabled = useFeature("enableAppsBackup");
-  const isOsUpdatesEnabled = useFeature("ldmkOsUpdates")?.enabled ?? false;
+  const isOsUpdatesFlagEnabled = useFeature("ldmkOsUpdates")?.enabled ?? false;
+  const isOsUpdatesEnabled = isOsUpdatesFlagEnabled && !forceLegacyFirmwareUpdate;
   const { search } = useLocation();
   const storage = useAppDataStorageProvider();
   const { state: drawerState } = useContext(drawerContext);

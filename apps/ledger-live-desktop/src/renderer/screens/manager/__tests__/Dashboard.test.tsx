@@ -111,6 +111,27 @@ describe("Dashboard", () => {
     await waitFor(() => expect(onFirmwareError).toHaveBeenCalledWith(error));
   });
 
+  describe("with the new OS update flow enabled", () => {
+    const renderWithFlag = (extraProps: { forceLegacyFirmwareUpdate?: boolean } = {}) =>
+      render(<Dashboard {...dashboardProps} {...extraProps} />, {
+        initialState: withFlagOverrides({ ldmkOsUpdates: { enabled: true } }),
+      });
+
+    it("opens the new OS update entry by default", () => {
+      renderWithFlag();
+
+      expect(screen.getByText("open flow")).toBeInTheDocument();
+      expect(screen.queryByTestId("firmware-update")).toBeNull();
+    });
+
+    it("keeps the legacy updater when the caller forces it", () => {
+      renderWithFlag({ forceLegacyFirmwareUpdate: true });
+
+      expect(screen.getByTestId("firmware-update")).toBeInTheDocument();
+      expect(screen.queryByText("open flow")).toBeNull();
+    });
+  });
+
   describe("with the new OS update flow", () => {
     const device = { deviceId: "test-device", modelId: DeviceModelId.nanoX, wired: true } as Device;
 
