@@ -166,7 +166,8 @@ export function useAgentIntentRequestScreenViewModel(): AgentIntentRequestScreen
     onReviewSwap: startSigning,
     onSent: refresh,
   });
-  const { approvalOffered, unofferedApproval, isAwaitingConfirmation, openSheet } = approval;
+  const { approvalOffered, unofferedApproval, allowanceReset, isAwaitingConfirmation, openSheet } =
+    approval;
   useEffect(() => setIsAwaitingApproval(isAwaitingConfirmation), [isAwaitingConfirmation]);
 
   const onReview = useCallback(() => {
@@ -253,6 +254,7 @@ export function useAgentIntentRequestScreenViewModel(): AgentIntentRequestScreen
         attemptBlockReason,
         approvalOffered,
         unofferedApproval,
+        allowanceReset,
         isRetrying: isFetching,
         onRetry: refresh,
       },
