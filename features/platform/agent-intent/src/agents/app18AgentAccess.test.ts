@@ -70,6 +70,16 @@ describe("addAgentToApp18", () => {
     expect(harness.sdk.createStreamWithDevice).not.toHaveBeenCalled();
   });
 
+  it("should refuse to reuse the stream of an agent also left in the shared App-18 stream", async () => {
+    const harness = createAgentSession([[agentStream(STREAM_PATH)]]);
+    harness.sdk.getApplicationStream.mockResolvedValue(buildStream([buildMember(), agentMember()]));
+
+    await expect(
+      addAgentToApp18(harness.dependencies, { identity: harness.identity, agent: agentKey }),
+    ).rejects.toBeInstanceOf(AgentLegacyAccessError);
+    expect(harness.sdk.createStreamWithDevice).not.toHaveBeenCalled();
+  });
+
   it("should accept a stream the web app created with the wallet member in it", async () => {
     const harness = createAgentSession([
       [agentStream(STREAM_PATH, [agentMember(), buildMember()])],
@@ -100,10 +110,22 @@ describe("addAgentToApp18", () => {
       addAgentToApp18(harness.dependencies, {
         identity: harness.identity,
         agent: agentKey,
-        expectedTrustchainId: "ROOT-1",
+        expectedTrustchainId: "root-9",
       }),
     ).rejects.toBeInstanceOf(AgentRecoveryTrustchainMismatchError);
     expect(harness.sdk.restoreTrustchain).not.toHaveBeenCalled();
+  });
+
+  it("should refuse a recovery whose trustchain id differs only in case, as the agent would", async () => {
+    const harness = createAgentSession([[agentStream(STREAM_PATH)]]);
+
+    await expect(
+      addAgentToApp18(harness.dependencies, {
+        identity: harness.identity,
+        agent: agentKey,
+        expectedTrustchainId: "ROOT-1",
+      }),
+    ).rejects.toBeInstanceOf(AgentRecoveryTrustchainMismatchError);
   });
 
   it("should refuse when the store no longer holds this identity", async () => {
@@ -143,6 +165,23 @@ describe("addAgentToApp18", () => {
     expect(harness.store.saveComplete).toHaveBeenCalledWith({
       memberCredentials: harness.identity.memberCredentials,
       trustchain: rotated,
+    });
+  });
+
+  it("should keep the stored trustchain's other fields after a rotation", async () => {
+    const harness = createAgentSession([[agentStream(`m/0'/18'/1'/1'/0'`)]]);
+    const identity = {
+      ...harness.identity,
+      trustchain: { ...harness.identity.trustchain, futureField: "kept" },
+    };
+    const rotated = { ...harness.identity.trustchain, applicationPath: "m/0'/18'/1'" };
+    harness.sdk.restoreTrustchain.mockResolvedValue(rotated);
+
+    await addAgentToApp18(harness.dependencies, { identity, agent: agentKey });
+
+    expect(harness.store.saveComplete).toHaveBeenCalledWith({
+      memberCredentials: identity.memberCredentials,
+      trustchain: { ...rotated, futureField: "kept" },
     });
   });
 });
