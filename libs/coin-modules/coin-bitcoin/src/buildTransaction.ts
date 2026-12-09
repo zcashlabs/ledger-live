@@ -64,11 +64,27 @@ const getAccountPendingOperations = (
   });
 };
 
+const inFlightAccountPendings = new WeakMap<
+  WalletAccount,
+  ReturnType<typeof wallet.getAccountPendings>
+>();
+
+/** Cancel and speed-up checks build at the same time: they share one scan of the account. */
+const getAccountPendings = (walletAccount: WalletAccount) => {
+  const inFlight = inFlightAccountPendings.get(walletAccount);
+  if (inFlight) return inFlight;
+  const pendings = wallet.getAccountPendings(walletAccount).finally(() => {
+    inFlightAccountPendings.delete(walletAccount);
+  });
+  inFlightAccountPendings.set(walletAccount, pendings);
+  return pendings;
+};
+
 const enrichPendingOperations = async (
   walletAccount: WalletAccount,
   pendingOperations: PendingOperation[] | undefined,
 ): Promise<PendingOperation[]> => {
-  const explorerPendings = await wallet.getAccountPendings(walletAccount);
+  const explorerPendings = await getAccountPendings(walletAccount);
   const explorerPendingOperations: Array<{ hash: string; extra: BtcOperationExtra }> =
     explorerPendings.map(tx => ({
       hash: tx.id,
@@ -116,6 +132,7 @@ export const buildTransaction = async (
   logger: Logger,
   account: Account,
   transaction: Transaction,
+  { freshDescendants = false }: { freshDescendants?: boolean } = {},
 ): Promise<WalletTxInfo> => {
   const { feePerByte, recipient, opReturnData, utxoStrategy, changeAddress } = transaction;
 
@@ -168,6 +185,7 @@ export const buildTransaction = async (
     ...(transaction.networkInfo?.relayFeePerByte === undefined
       ? {}
       : { relayFeePerByteSatVb: transaction.networkInfo.relayFeePerByte }),
+    freshDescendants,
   });
   logger("btcwallet", "txInfo", txInfo);
 
