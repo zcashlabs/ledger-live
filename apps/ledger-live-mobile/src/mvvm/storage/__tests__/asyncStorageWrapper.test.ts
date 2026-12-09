@@ -204,6 +204,89 @@ describe("AsyncStorageWrapper", () => {
         expect(result).toEqual(expectedValue);
       });
     });
+    it("should still read a chunked string with a missing chunk, so the migration keeps the key", async () => {
+      jest.spyOn(AsyncStorage, "getItem").mockResolvedValue(`${CHUNKED_KEY}2`);
+      jest.spyOn(AsyncStorage, "multiGet").mockResolvedValue([
+        [`key${CHUNKED_KEY}0`, "abc"],
+        [`key${CHUNKED_KEY}1`, null],
+      ] as readonly KeyValuePair[]);
+
+      await expect(storage.getString("key")).resolves.not.toBeNull();
+    });
+  });
+
+  describe("getStringStrict", () => {
+    it("should read a missing key as null", async () => {
+      jest.spyOn(AsyncStorage, "getItem").mockResolvedValue(null);
+
+      await expect(storage.getStringStrict("identity")).resolves.toBeNull();
+    });
+
+    it("should reject when the storage cannot be read", async () => {
+      jest.spyOn(AsyncStorage, "getItem").mockRejectedValue(new Error("I/O"));
+
+      await expect(storage.getStringStrict("identity")).rejects.toThrow("I/O");
+    });
+
+    it("should reject a chunked value with a missing chunk", async () => {
+      jest.spyOn(AsyncStorage, "getItem").mockResolvedValue(`${CHUNKED_KEY}2`);
+      jest.spyOn(AsyncStorage, "multiGet").mockResolvedValue([
+        [`identity${CHUNKED_KEY}0`, "{"],
+        [`identity${CHUNKED_KEY}1`, null],
+      ] as readonly KeyValuePair[]);
+
+      await expect(storage.getStringStrict("identity")).rejects.toThrow("Missing storage chunk");
+    });
+  });
+
+  describe("getStrict", () => {
+    it("should resolve undefined only for a missing key", async () => {
+      jest.spyOn(AsyncStorage, "getItem").mockResolvedValue(null);
+
+      await expect(storage.getStrict("identity")).resolves.toBeUndefined();
+    });
+
+    it("should parse a stored value", async () => {
+      jest.spyOn(AsyncStorage, "getItem").mockResolvedValue(JSON.stringify({ a: 1 }));
+
+      await expect(storage.getStrict("identity")).resolves.toEqual({ a: 1 });
+    });
+
+    it.each([
+      ["a value that is not JSON", "{corrupt"],
+      ["an empty value", ""],
+    ])("should reject %s instead of reading it as missing", async (_label, stored) => {
+      jest.spyOn(AsyncStorage, "getItem").mockResolvedValue(stored);
+
+      await expect(storage.getStrict("identity")).rejects.toThrow(SyntaxError);
+    });
+
+    it("should reject when the storage cannot be read", async () => {
+      jest.spyOn(AsyncStorage, "getItem").mockRejectedValue(new Error("I/O"));
+
+      await expect(storage.getStrict("identity")).rejects.toThrow("I/O");
+    });
+
+    it("should join the chunks of a chunked value", async () => {
+      const json = JSON.stringify({ a: "chunked" });
+      jest.spyOn(AsyncStorage, "getItem").mockResolvedValue(`${CHUNKED_KEY}2`);
+      jest.spyOn(AsyncStorage, "multiGet").mockResolvedValue([
+        [`identity${CHUNKED_KEY}0`, json.slice(0, 5)],
+        [`identity${CHUNKED_KEY}1`, json.slice(5)],
+      ] as readonly KeyValuePair[]);
+
+      await expect(storage.getStrict("identity")).resolves.toEqual({ a: "chunked" });
+    });
+
+    it("should reject a chunked value with a missing chunk", async () => {
+      jest.spyOn(AsyncStorage, "getItem").mockResolvedValue(`${CHUNKED_KEY}2`);
+      jest.spyOn(AsyncStorage, "multiGet").mockResolvedValue([
+        [`identity${CHUNKED_KEY}0`, "{"],
+        [`identity${CHUNKED_KEY}1`, null],
+      ] as readonly KeyValuePair[]);
+
+      await expect(storage.getStrict("identity")).rejects.toThrow("Missing storage chunk");
+    });
   });
 
   describe("save", () => {

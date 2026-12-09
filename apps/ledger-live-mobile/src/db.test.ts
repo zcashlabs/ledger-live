@@ -28,6 +28,13 @@ describe("saveAgentIntentIdentity", () => {
     expect(await getAgentIntentIdentity()).toEqual(persisted);
   });
 
+  it("should reject an identity that cannot be read, so the app leaves it unread", async () => {
+    const failure = new SyntaxError("corrupt");
+    jest.spyOn(storage, "getStrict").mockRejectedValueOnce(failure);
+
+    await expect(getAgentIntentIdentity()).rejects.toBe(failure);
+  });
+
   it("should not write while the app has not read the identity", async () => {
     const save = jest.spyOn(storage, "save");
 

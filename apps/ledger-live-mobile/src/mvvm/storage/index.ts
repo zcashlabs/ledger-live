@@ -76,6 +76,22 @@ export function createStorage(init: StorageInitializer = initStorageState): Stor
       }
     },
 
+    async getStrict<T>(key: string) {
+      try {
+        await ready;
+        return state.storageType === STORAGE_TYPE.MMKV
+          ? mmkvStorageWrapper.getStrict<T>(key)
+          : await asyncStorageWrapper.getStrict<T>(key);
+      } catch (e) {
+        console.error("Error getting key from storage", {
+          error: e,
+          state: state,
+        });
+        incrementNumberOfErrors(state, e);
+        return rejectWithError({ e, extraData: { op: "getStrict", key } });
+      }
+    },
+
     async save(key, value) {
       try {
         await ready;

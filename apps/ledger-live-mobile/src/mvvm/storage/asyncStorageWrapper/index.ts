@@ -38,6 +38,18 @@ const deviceStorage = {
     return value;
   },
 
+  /** Like `getString`, but a failed read or a missing chunk rejects instead of reading as missing. */
+  async getStringStrict(key: string): Promise<string | null> {
+    const value = await AsyncStorage.getItem(key);
+    return value === null ? null : joinChunksStrictly(key, value);
+  },
+
+  async getStrict<T>(key: string): Promise<T | undefined> {
+    const value = await AsyncStorage.getItem(key);
+    if (value === null) return undefined;
+    return JSON.parse(await joinChunksStrictly(key, value)) as T;
+  },
+
   /**
    * Save a key value pair or a series of key value pairs to AsyncStorage.
    *
@@ -205,32 +217,25 @@ async function getCompressedValue<T = unknown>(
   value?: string | null,
 ): Promise<T | undefined> {
   try {
-    if (value) {
-      if (value.includes(CHUNKED_KEY)) {
-        const numberOfChunk = Number(value.replace(CHUNKED_KEY, ""));
-        const keys = [];
-
-        for (let i = 0; i < numberOfChunk; i++) {
-          keys.push(key + CHUNKED_KEY + i);
-        }
-
-        let values: KeyValuePair[] = [];
-
-        // multiget will failed when you got keys with a tons of data
-        // it crash with 13 CHUNKS of 1MB string so we had splice it.
-        while (keys.length) {
-          values = [...values, ...(await AsyncStorage.multiGet(keys.splice(0, 5)))];
-        }
-
-        const concatString = values.reduce((acc, current) => acc + current[1], "");
-        return JSON.parse(concatString);
-      }
-    }
-
-    return value && JSON.parse(value);
+    return value && JSON.parse(await joinChunksStrictly(key, value));
   } catch {
     return undefined;
   }
+}
+
+async function joinChunksStrictly(key: string, value: string): Promise<string> {
+  if (!value.includes(CHUNKED_KEY)) return value;
+  const numberOfChunk = Number(value.replace(CHUNKED_KEY, ""));
+  const keys = Array.from({ length: numberOfChunk }, (_, i) => key + CHUNKED_KEY + i);
+  const chunks: string[] = [];
+  // multiGet fails on keys with a lot of data (13 chunks of 1 MB), so read 5 at a time.
+  while (keys.length) {
+    for (const [chunkKey, chunk] of await AsyncStorage.multiGet(keys.splice(0, 5))) {
+      if (chunk === null) throw new Error(`Missing storage chunk ${chunkKey}`);
+      chunks.push(chunk);
+    }
+  }
+  return chunks.join("");
 }
 
 async function getCompressedString(key: string): Promise<string | null> {

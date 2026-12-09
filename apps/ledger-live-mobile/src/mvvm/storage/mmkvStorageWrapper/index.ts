@@ -8,6 +8,12 @@ export const mmkv = createMMKV({
 });
 
 /** MMKV storage wrapper */
+function getOne<T>(key: string): T | undefined {
+  const value = mmkv.getString(key);
+  saveRead(key, value);
+  return value !== undefined ? (JSON.parse(value) as T) : undefined;
+}
+
 const storageWrapper = {
   /** Get all keys in MMKV. */
   keys() {
@@ -36,6 +42,10 @@ const storageWrapper = {
     return read;
   },
 
+  getStrict<T>(key: string): T | undefined {
+    return getOne<T>(key);
+  },
+
   /**
    * Get a one or more value for a key or array of keys from MMKV
    *
@@ -43,11 +53,7 @@ const storageWrapper = {
    * key or array of keys
    */
   get<T>(key: string | string[]): (T | undefined) | T[] {
-    if (!Array.isArray(key)) {
-      const value = mmkv.getString(key);
-      saveRead(key, value);
-      return value !== undefined ? (JSON.parse(value) as T) : undefined;
-    }
+    if (!Array.isArray(key)) return getOne<T>(key);
 
     const data: T[] = [];
     for (const k of key) {

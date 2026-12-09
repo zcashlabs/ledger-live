@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { track } from "@shared/analytics";
 import { createStorage, initStorageState } from "LLM/storage";
 import { STORAGE_TYPE } from "../constants";
@@ -1123,6 +1124,44 @@ describe("storage", () => {
       await expect(initStorageState(state)).rejects.toBe(error);
       expect(state.storageType).toBe(STORAGE_TYPE.ASYNC_STORAGE);
       expect(saveString).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("getStrict", () => {
+    it.each([STORAGE_TYPE.ASYNC_STORAGE, STORAGE_TYPE.MMKV])(
+      "should reject a corrupt value on %s, where get may read it as missing",
+      async storageType => {
+        mockInitStorageState = jest.fn().mockImplementation(state => {
+          state.storageType = storageType;
+        });
+        jest.spyOn(asyncStorageWrapper, "getStrict").mockRejectedValue(new SyntaxError("JSON"));
+        jest.spyOn(mmkvStorageWrapper, "getStrict").mockImplementation(() => {
+          throw new SyntaxError("JSON");
+        });
+        const storage = createTestStorage();
+
+        await expect(storage.getStrict("agentIntentIdentity")).rejects.toThrow("JSON");
+      },
+    );
+
+    it("should resolve undefined for a missing key on the AsyncStorage fallback", async () => {
+      mockInitStorageState = jest.fn().mockImplementation(state => {
+        state.storageType = STORAGE_TYPE.ASYNC_STORAGE;
+      });
+      const storage = createTestStorage();
+
+      await expect(storage.getStrict("agentIntentIdentity-missing")).resolves.toBeUndefined();
+    });
+
+    it("should reject a corrupt identity left in AsyncStorage, which get reads as missing", async () => {
+      mockInitStorageState = jest.fn().mockImplementation(state => {
+        state.storageType = STORAGE_TYPE.ASYNC_STORAGE;
+      });
+      const storage = createTestStorage();
+      await AsyncStorage.setItem("agentIntentIdentity-corrupt", "{corrupt");
+
+      await expect(storage.get("agentIntentIdentity-corrupt")).resolves.toBeUndefined();
+      await expect(storage.getStrict("agentIntentIdentity-corrupt")).rejects.toBeInstanceOf(Error);
     });
   });
 });

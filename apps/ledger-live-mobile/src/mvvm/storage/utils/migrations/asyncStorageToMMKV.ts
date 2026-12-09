@@ -1,3 +1,4 @@
+import { AGENT_INTENT_IDENTITY_KEY } from "@domain/entity-agent-intent-identity";
 import { log } from "@ledgerhq/logs";
 import type { StorageState } from "LLM/storage/types";
 import { STORAGE_TYPE } from "LLM/storage/constants";
@@ -6,6 +7,12 @@ import mmkvStorage from "LLM/storage/mmkvStorageWrapper";
 import asyncStorage, { CHUNKED_KEY } from "LLM/storage/asyncStorageWrapper";
 import { MigrationStatus } from "./types";
 import { trackStorageMigration } from "./analytics";
+
+/**
+ * The App-18 identity holds a key a trustchain member was added with: losing it orphans the member.
+ * A failed read of it stops the migration, and a reset of the migration keeps it.
+ */
+const PRESERVED_KEY = AGENT_INTENT_IDENTITY_KEY;
 
 export const migrator = {
   /**
@@ -35,6 +42,10 @@ export const migrator = {
       await migrator.migrateData();
       migrator.markMigrationStatusCompleted(state);
       migrator.selectMMKVStorage(state);
+      // Its copy from a reset would bring an older identity back at the next migration.
+      await asyncStorage.delete(PRESERVED_KEY).catch((error: unknown) => {
+        console.warn("Failed to delete the migrated identity from AsyncStorage", error);
+      });
 
       log("Storage", "Migration completed");
       return true;
@@ -53,7 +64,10 @@ export const migrator = {
         keys
           .filter(key => !key.includes(CHUNKED_KEY))
           .map(key =>
-            asyncStorage.getString(key).then(value => {
+            (key === PRESERVED_KEY
+              ? asyncStorage.getStringStrict(key)
+              : asyncStorage.getString(key)
+            ).then(value => {
               if (value !== null) {
                 mmkvStorage.saveString(key, value);
               }
@@ -70,6 +84,11 @@ export const migrator = {
    * The current state of the application storage.
    */
   async resetMigration(state: StorageState) {
+    // On MMKV it may hold the only copy: AsyncStorage keeps it for the next startup and migration.
+    const preserved =
+      state.storageType === STORAGE_TYPE.MMKV ? mmkvStorage.getString(PRESERVED_KEY) : null;
+    if (preserved !== null) await asyncStorage.saveString(PRESERVED_KEY, preserved);
+
     migrator.markMigrationStatusNotStarted(state);
 
     state.numberOfReadErrors = 0;
@@ -80,6 +99,8 @@ export const migrator = {
     } catch (e) {
       console.warn("Failed to delete all data from MMKV during reset", e);
     }
+    // The next startup reads AsyncStorage: writes until then must land there too.
+    state.storageType = STORAGE_TYPE.ASYNC_STORAGE;
   },
 
   /**

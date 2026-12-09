@@ -378,7 +378,7 @@ export async function saveTrustchainState(obj: TrustchainStore): Promise<void> {
 }
 
 const agentIntentIdentityStorage = {
-  get: (key: string) => storage.get(key),
+  get: (key: string) => storage.getStrict(key),
   set: (key: string, value: unknown) => storage.save(key, value),
 };
 

@@ -28,6 +28,12 @@ export interface Storage {
   getString(key: string): Promise<string | null>;
 
   /**
+   * Like `get` for one key, but strict: resolves undefined only when the key is missing, and
+   * rejects when its value cannot be read or parsed, instead of reading it as missing.
+   */
+  getStrict<T>(key: string): Promise<T | undefined>;
+
+  /**
    * Save a key value pair or a series of key value pairs to Storage.
    *
    * @param key
