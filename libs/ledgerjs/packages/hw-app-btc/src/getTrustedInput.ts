@@ -1,7 +1,12 @@
 import invariant from "invariant";
 import type Transport from "@ledgerhq/hw-transport";
 import type { OrchardData, SaplingData, Transaction } from "./types";
-import { MAX_SCRIPT_BLOCK, zCashEncCiphertextSize, zCashV6Version } from "./constants";
+import {
+  MAX_SCRIPT_BLOCK,
+  zCashEncCiphertextSize,
+  zCashV6Version,
+  zCashV7Version,
+} from "./constants";
 import { createVarint } from "./varint";
 export async function getTrustedInputRaw(
   transport: Transport,
@@ -122,6 +127,12 @@ export async function getTrustedInput(
     if (transaction.version.equals(zCashV6Version)) {
       throw new Error(
         "getTrustedInput: Zcash v6 transactions are not supported; sign them through the Zcash signer kit, which consumes the raw transaction bytes",
+      );
+    }
+
+    if (transaction.version.equals(zCashV7Version)) {
+      throw new Error(
+        "getTrustedInput: Zcash v7 transactions are not supported; sign them through the Zcash signer kit, which consumes the raw transaction bytes",
       );
     }
 

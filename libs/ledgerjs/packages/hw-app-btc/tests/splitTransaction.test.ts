@@ -348,4 +348,174 @@ output 1: amount 0e532a0000000000 script 76a9144cd6509f71020b6a9e890bef43c4d5e61
     expect(tx.extraData).toBeDefined();
     expect(tx.extraData?.length).toBe(0);
   });
+
+  test("Zcash NU8 v7 legacy transparent transaction (ZIP-248)", async () => {
+    const transport = await openTransportReplayer(RecordStore.fromString(""));
+    const btc = new Btc({ transport, currency: "zcash" });
+
+    // Canonical ZIP-248 v7 legacy-transparent vector (NU8 branchId 0x42e13092,
+    // nVersionGroupId 0x8787a320, expiryHeight 100, lock_time 2,999,990 = 0x002dc6b6,
+    // 1 legacy input with scriptSig 0x51, 2 legacy outputs).
+    const hex =
+      "0700008020a387879230e14264000000020000f40100000000000005000cfeffffffffffff010000" +
+      "4401010101010101010101010101010101010101010101010101010101010101010100000000ffff" +
+      "ffff022c010000000000000152c80000000000000001530000b6c62d000100000401000151";
+
+    const tx = btc.splitTransaction(hex, true, true, ["zcash", "sapling"]);
+
+    expect(tx.version.toString("hex")).toBe("07000080");
+    expect(tx.nVersionGroupId?.toString("hex")).toBe("20a38787");
+    expect(tx.consensusBranchId?.toString("hex")).toBe("9230e142");
+    expect(tx.nExpiryHeight?.toString("hex")).toBe("64000000");
+    expect(tx.locktime?.toString("hex")).toBe("b6c62d00");
+
+    expect(tx.inputs.length).toBe(1);
+    expect(tx.inputs[0].prevout.toString("hex")).toBe("01".repeat(32) + "00000000");
+    expect(tx.inputs[0].sequence.toString("hex")).toBe("ffffffff");
+    expect(tx.inputs[0].script.toString("hex")).toBe("51");
+
+    expect(tx.outputs?.length).toBe(2);
+    expect(tx.outputs![0].amount.toString("hex")).toBe("2c01000000000000");
+    expect(tx.outputs![0].script.toString("hex")).toBe("52");
+    expect(tx.outputs![1].amount.toString("hex")).toBe("c800000000000000");
+    expect(tx.outputs![1].script.toString("hex")).toBe("53");
+
+    expect(tx.sapling).toBeUndefined();
+    expect(tx.orchard).toBeUndefined();
+  });
+
+  test("Zcash NU8 v7 coinbase transaction (ZIP-248)", async () => {
+    const transport = await openTransportReplayer(RecordStore.fromString(""));
+    const btc = new Btc({ transport, currency: "zcash" });
+
+    // Canonical ZIP-248 v7 coinbase vector (transparent + coinbase bundles, no auth).
+    const hex =
+      "0700008020a387879230e142c1c62d0002000070d0aff6ffffffff0100902f50090000000002000026000190" +
+      "2f5009000000001976a914000102030405060708090a0b0c0d0e0f1011121388ac000001000fc1c62d00902f" +
+      "50090000000000000000";
+
+    const tx = btc.splitTransaction(hex, true, true, ["zcash", "sapling"]);
+
+    expect(tx.version.toString("hex")).toBe("07000080");
+    expect(tx.nVersionGroupId?.toString("hex")).toBe("20a38787");
+    expect(tx.consensusBranchId?.toString("hex")).toBe("9230e142");
+    expect(tx.nExpiryHeight?.toString("hex")).toBe("c1c62d00");
+    expect(tx.locktime?.toString("hex")).toBe("00000000");
+
+    expect(tx.inputs.length).toBe(0);
+    expect(tx.outputs?.length).toBe(1);
+    expect(tx.outputs![0].amount.toString("hex")).toBe("902f500900000000");
+    expect(tx.outputs![0].script.toString("hex")).toBe(
+      "76a914000102030405060708090a0b0c0d0e0f1011121388ac",
+    );
+  });
+
+  test("Zcash NU8 v7 mixed legacy + PQ transparent transaction (ZIP-248)", async () => {
+    const transport = await openTransportReplayer(RecordStore.fromString(""));
+    const btc = new Btc({ transport, currency: "zcash" });
+
+    // Canonical ZIP-248 v7 mixed vector: 1 legacy input + 2 legacy outputs + 2 PQ
+    // inputs + 2 PQ outputs + lock_time, with both legacy and PQ auth entries.
+    const hex =
+      "0700008020a387879230e14264000000020000e803000000000000050018fcffffffffffff010000" +
+      "e801010101010101010101010101010101010101010101010101010101010101010100000000ffff" +
+      "ffff022c010000000000000152c80000000000000001530202020202020202020202020202020202" +
+      "0202020202020202020202020202020205000000feffffff03030303030303030303030303030303" +
+      "03030303030303030303030303030303010000000000000002900100000000000000011111111111" +
+      "11111111111111111111111111111111111111111111111111111158020000000000000001222222" +
+      "2222222222222222222222222222222222222222222222222222222222b6c62d0001000011010001" +
+      "5101000502aabb01510100020151";
+
+    const tx = btc.splitTransaction(hex, true, true, ["zcash", "sapling"]);
+
+    expect(tx.inputs.length).toBe(1);
+    expect(tx.inputs[0].script.toString("hex")).toBe("51");
+    expect(tx.outputs?.length).toBe(2);
+    expect(tx.locktime?.toString("hex")).toBe("b6c62d00");
+  });
+
+  test("Zcash NU8 v7 Sapling deshielding transaction (ZIP-248)", async () => {
+    const transport = await openTransportReplayer(RecordStore.fromString(""));
+    const btc = new Btc({ transport, currency: "zcash" });
+
+    // Canonical ZIP-248 v7 Sapling-to-transparent vector: transparent + Sapling bundles.
+    const hex =
+      "0700008020a387879230e14200000000030000e00bf1ffffffffff020040420f00000000000500e0b1ffffff" +
+      "ffffff020000460002c0270900000000001976a914000102030405060708090a0b0c0d0e0f1011121388ac60" +
+      "cc05000000000017a9141f202122232425262728292a2b2c2d2e2f3031328700000200c20253f428426ac6bc" +
+      "fa295c1e7ae66e7dc6632fc043db4af8013aecfcae5e0d54e2931503fd4666dad3d80d4af21b6439071e76f5" +
+      "9a87ca62606f346c7f95cc21a89336015c362c143165a6701b787fc6cc25c1c6809b329b24b58992d532dc45" +
+      "0499789f4c06545b2d31f7dbe864f19b3737130613441d97f6a87c4b3453352c83cb8649688f6cff47d2b6c4" +
+      "f131ac0005efb734f7fb036f319df87960483e3e8c389bf1d96fc04fc2288284cd482406727b3aa24f0e89cc" +
+      "229d1dc47cd444b38f00010200fd66025449f09cac000d4f1a5efd97c6c50be1e02c1bae71e81a6dbbb474ec" +
+      "3f7cd73c749bac26ce7db2d998a5b5b3f697f8fa5d28e76bc879e52dbbe5ca278873a849599d15ce608a9839" +
+      "d60827ae18f05bca1120c6266b1179a483bacc90430ce36f613d597e4491e22c966c3d24fa20e6ba5c01a0c3" +
+      "7d94965f6cea50c8784348294d789f6604fd9625619e674d5b5b47065c0f52b551e128f9574ddb3186ae0da0" +
+      "70491707211ac47d321d678f9ac8810eba17b3990f6876776f17b21c5086339a078a4f8a8ffef10776a55c5f" +
+      "cd9ddd2f3338d982465c105787b25b1fd65b9e89d3928934b9feea35d80e51309e74d2eb320f15d7fe18465b" +
+      "554b5dc3e5ade31bd6708a1ac42f41ec15004417d6bd65569726576220d1de9fac1df907f41e070857f1deeb" +
+      "def39b7c833e2d628b8b46fbcfeec1af310603e92a026f72bd988fbc7092b568f0823918ebb787361b733842" +
+      "34d1508627f4a0de041df79c7d3ab60af95c0b8c72125af9e6d38503f3dbd1bac8d49f17babeeb551ebf1078" +
+      "5d89917b3315189414ed0492b157f0f405a2493f6c4b4bb435e8170d43e034746059074401007641313d2477" +
+      "7b9350c5b0e3657fd02d90301fd0cecb2f666a1fb1195de61abcce5934d78f28f1c71f7725ed27d316f1695a" +
+      "74b20d9bfd5565f751205bf972020100d0177231ce1421728a1a7cd82e5557d85380b9f23b779c40dfd475ff" +
+      "d20c1e87d7132a231ce9e87c71ca3fdd99219a9c3bfb78bc7d8e34262d1436a044a9760e01009dbdca708e73" +
+      "ffce7d8bafa6f9f342eb2619115490a31e3cd87335534295d8d6a6f9bd9894937b3ac9e819d6e6e14c081468" +
+      "58dcb93ad5cb8e84506dc057c504";
+
+    const tx = btc.splitTransaction(hex, true, true, ["zcash", "sapling"]);
+
+    expect(tx.version.toString("hex")).toBe("07000080");
+    expect(tx.nVersionGroupId?.toString("hex")).toBe("20a38787");
+    expect(tx.consensusBranchId?.toString("hex")).toBe("9230e142");
+    expect(tx.nExpiryHeight?.toString("hex")).toBe("00000000");
+    expect(tx.locktime?.toString("hex")).toBe("00000000");
+    expect(tx.inputs.length).toBe(0);
+    expect(tx.outputs?.length).toBe(2);
+    expect(tx.outputs![0].amount.toString("hex")).toBe("c027090000000000");
+    expect(tx.outputs![0].script.toString("hex")).toBe(
+      "76a914000102030405060708090a0b0c0d0e0f1011121388ac",
+    );
+    expect(tx.outputs![1].amount.toString("hex")).toBe("60cc050000000000");
+    expect(tx.outputs![1].script.toString("hex")).toBe(
+      "a9141f202122232425262728292a2b2c2d2e2f30313287",
+    );
+    expect(tx.sapling).toBeUndefined();
+    expect(tx.orchard).toBeUndefined();
+  });
+
+  test("Zcash v7 with a foreign version group id is rejected", async () => {
+    const transport = await openTransportReplayer(RecordStore.fromString(""));
+    const btc = new Btc({ transport, currency: "zcash" });
+
+    const badGroupHex = "0700008098b684d89230e14200000000000000";
+    expect(() => btc.splitTransaction(badGroupHex, true, true, ["zcash", "sapling"])).toThrow(
+      /unexpected Zcash v7 version group id 98b684d8/,
+    );
+  });
+
+  test("v7 header without the zcash additional is not read as Zcash", async () => {
+    const transport = await openTransportReplayer(RecordStore.fromString(""));
+    const btc = new Btc({ transport, currency: "bitcoin" });
+
+    const hex =
+      "07000080" +
+      "01" +
+      "11".repeat(32) +
+      "00000000" +
+      "00" +
+      "ffffffff" +
+      "01" +
+      "0010a5d4e8000000" +
+      "19" +
+      "76a914cc0fdf3f5cd0cede1ccba1791d66cc0468051d2188ac" +
+      "00000000";
+
+    const tx = btc.splitTransaction(hex, false, false, ["bitcoin"]);
+
+    expect(tx.nVersionGroupId?.length).toBe(0);
+    expect(tx.inputs.length).toBe(1);
+    expect(tx.outputs?.length).toBe(1);
+    expect(tx.locktime?.toString("hex")).toBe("00000000");
+  });
 });

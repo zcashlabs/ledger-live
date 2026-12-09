@@ -29,6 +29,12 @@ const zcashV6Hex =
   "19" +
   "76a914cc0fdf3f5cd0cede1ccba1791d66cc0468051d2188ac";
 
+// Canonical ZIP-248 v7 coinbase vector (transparent output + coinbase bundle, NU8 branchId).
+const zcashV7Hex =
+  "0700008020a387879230e142c1c62d0002000070d0aff6ffffffff0100902f50090000000002000026000190" +
+  "2f5009000000001976a914000102030405060708090a0b0c0d0e0f1011121388ac000001000fc1c62d00902f" +
+  "50090000000000000000";
+
 const zcashV5Hex =
   "050000800a27a7265510e7c8000000000000000001b5c51aa7f90bd40671eb4887f0022613f5c773f8a30e0c38ff9fc933b754a218000000006b483045022100b4b7b664f7ac6e78026f81f04f9c6fbd7ccbee532ba53e4150ccb6a7c0bd21510220277b4cfdf44683e77a4211e88a3052be00d1c678c36f357db935450c13f2f33701210223b8ffaccab6cc90d2164bfc4361bb058b030217e7cccf677347f075beeef3bb0000000001c0a79500000000001976a914168bb00f59a2d1a059d7e60fcc709cd5a979992988ac000000";
 
@@ -46,6 +52,16 @@ describe("getTrustedInput", () => {
     // The three-counter frame is the v4/v5 shape; a v6 needs a fourth counter for
     // the Ironwood actions, so emitting this one would leave the device reading
     // that fourth CompactSize out of the trailing data.
+    expect(sent).not.toContain("000000");
+  });
+
+  it("refuses a Zcash v7 instead of streaming v5 shielded counters", async () => {
+    const { transport, sent } = recordingTransport();
+    const tx = splitTransaction(zcashV7Hex, true, true, ["zcash", "sapling"]);
+
+    await expect(getTrustedInput(transport, 0, tx, ["zcash"])).rejects.toThrow(
+      /Zcash v7 transactions are not supported/,
+    );
     expect(sent).not.toContain("000000");
   });
 

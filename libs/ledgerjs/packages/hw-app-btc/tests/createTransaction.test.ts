@@ -4,6 +4,15 @@ import { openTransportReplayer, RecordStore } from "@ledgerhq/hw-transport-mocke
 import Btc from "../src/Btc";
 
 describe("getZcashBranchId", () => {
+  it("returns the NU7 branch id at and above its activation height", () => {
+    expect(getZcashBranchId(ZCASH_ACTIVATION_HEIGHTS.NU7)).toEqual(
+      Buffer.from([0xd9, 0x0a, 0x19, 0x77]),
+    );
+    expect(getZcashBranchId(ZCASH_ACTIVATION_HEIGHTS.NU7 - 1)).toEqual(
+      Buffer.from([0x5b, 0x16, 0xa5, 0x37]),
+    );
+  });
+
   it("returns the NU6.3 branch id at and above its activation height", () => {
     expect(getZcashBranchId(ZCASH_ACTIVATION_HEIGHTS.NU6_3)).toEqual(
       Buffer.from([0x5b, 0x16, 0xa5, 0x37]),
@@ -13,9 +22,9 @@ describe("getZcashBranchId", () => {
     );
   });
 
-  it("defaults an unknown block height to the latest (NU6.3) branch id", () => {
-    expect(getZcashBranchId(undefined)).toEqual(Buffer.from([0x5b, 0x16, 0xa5, 0x37]));
-    expect(getZcashBranchId(null)).toEqual(Buffer.from([0x5b, 0x16, 0xa5, 0x37]));
+  it("defaults an unknown block height to the latest (NU7) branch id", () => {
+    expect(getZcashBranchId(undefined)).toEqual(Buffer.from([0xd9, 0x0a, 0x19, 0x77]));
+    expect(getZcashBranchId(null)).toEqual(Buffer.from([0xd9, 0x0a, 0x19, 0x77]));
   });
 });
 

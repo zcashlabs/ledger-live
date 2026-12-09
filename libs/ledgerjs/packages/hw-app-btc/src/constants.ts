@@ -19,7 +19,9 @@ export const OP_RETURN = 0x6a;
 
 export const ZCASH_ACTIVATION_HEIGHTS = {
   // https://zcash.readthedocs.io/en/latest/rtd_pages/nu_dev_guide.html
-  //
+  // NU8 mainnet activation height TBD (branch id 0x42e13092; testnet activates at 4726000)
+  // https://zips.z.cash/zip-0259
+  NU7: 3543405,
   NU6_3: 3428143,
   // https://z.cash/upgrade/nu6.2/
   NU6_2: 3364600,
@@ -51,3 +53,8 @@ export const zCashV6Version = Buffer.from([0x06, 0x00, 0x00, 0x80]);
 // id 0xd884b698, which is little-endian on the wire. The device app, the signer
 // kit and the parser all key v6 on the pair (version, version group id).
 export const zCashV6VersionGroupId = Buffer.from([0x98, 0xb6, 0x84, 0xd8]);
+// nVersion 7 with the fOverwintered bit set, as it appears on the wire.
+export const zCashV7Version = Buffer.from([0x07, 0x00, 0x00, 0x80]);
+// https://zips.z.cash/zip-0248: a version 7 transaction MUST carry version group
+// id 0x8787a320 (first 4 bytes of SHA-256("zip248")), little-endian on the wire.
+export const zCashV7VersionGroupId = Buffer.from([0x20, 0xa3, 0x87, 0x87]);
