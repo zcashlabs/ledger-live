@@ -74,6 +74,15 @@ export class CardanoMemoExceededSizeError extends Error {
   }
 }
 
+/** The account's stored UTXOs predate the current model and must be rebuilt by a sync. */
+export class CardanoSyncRequired extends Error {
+  override name = "CardanoSyncRequired";
+  constructor(message?: string, fields?: Record<string, unknown>) {
+    super(message ?? "CardanoSyncRequired");
+    if (fields) Object.assign(this, fields);
+  }
+}
+
 export class AccountAwaitingSendPendingOperations extends Error {
   override name = "AccountAwaitingSendPendingOperations";
   constructor(message?: string, fields?: Record<string, unknown>) {

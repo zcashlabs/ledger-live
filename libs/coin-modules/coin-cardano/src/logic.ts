@@ -22,7 +22,9 @@ import {
 } from "./constants";
 import { getNetworkParameters } from "./networks";
 import {
+  CARDANO_UTXO_MODEL_VERSION,
   CardanoAccount,
+  CardanoResources,
   BipPath,
   PaymentChain,
   PaymentCredential,
@@ -264,9 +266,10 @@ export function deriveUtxos(transactions: APITransaction[], paymentKey: string):
 
   const utxos: DerivedUtxo[] = [];
   for (const tx of transactions) {
-    tx.outputs.forEach((output, index) => {
+    tx.outputs.forEach((output, position) => {
       if (output.paymentKey !== paymentKey) return;
-      if (spent.has(`${tx.hash}#${index}`)) return;
+      const index = getOutputIndex(tx, position);
+      if (index === undefined || spent.has(`${tx.hash}#${index}`)) return;
       utxos.push({
         txId: tx.hash,
         index,
@@ -314,6 +317,28 @@ export function getAccountStakeCredential(xpub: string, index: number): StakeCre
 
 export function isFailedTransaction(tx: APITransaction): boolean {
   return tx.status === false;
+}
+
+// a transaction input references its output by a uint .size 2 index
+const MAX_OUTPUT_INDEX = 0xffff;
+
+const isOutputIndex = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 0 && (value as number) <= MAX_OUTPUT_INDEX;
+
+/**
+ * The on-chain index of an output row, or undefined when it cannot be known: a failed tx's only
+ * output is its collateral return, indexed after the body's regular outputs. An explorer index
+ * that is not a valid output index counts as missing.
+ */
+export function getOutputIndex(tx: APITransaction, position: number): number | undefined {
+  const explorerIndex: unknown = tx.outputs[position]?.index;
+  if (isOutputIndex(explorerIndex)) return explorerIndex;
+  return isFailedTransaction(tx) ? undefined : position;
+}
+
+/** Whether stored UTXOs were derived by the current model and can be spent. */
+export function isUtxoModelCurrent(resources: CardanoResources | undefined): boolean {
+  return resources?.utxoModelVersion === CARDANO_UTXO_MODEL_VERSION;
 }
 
 export function getOperationType({
