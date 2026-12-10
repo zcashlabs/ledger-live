@@ -59,7 +59,8 @@ export const buildLegacyPrepareTransaction =
         changeAmount: change.reduce((sum, output) => sum.plus(output.value), new BigNumber(0)),
       };
     } catch (error) {
-      if ((error as Error).name === "NotEnoughBalance")
+      const errorName = (error as Error)?.name;
+      if (errorName === "NotEnoughBalance" || errorName === "ZcashLegacyV7InputsNotSupported")
         return resetPreparedTransaction(transaction);
       throw error;
     }

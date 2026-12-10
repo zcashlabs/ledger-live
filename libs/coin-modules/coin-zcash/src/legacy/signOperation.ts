@@ -15,6 +15,8 @@ import {
   resolveWalletAccount,
 } from "./buildTransaction";
 import { zcashNetworkOf, type ZcashNetwork } from "../logic/network";
+import { ZcashLegacyV7InputsNotSupported } from "../types/errors";
+import { isZcashV7TxHex } from "./v7Filter";
 
 // The signer recognises Zcash by the "zcash" marker alone (both networks), and "sapling"
 // selects the post-Sapling transaction layout.
@@ -48,6 +50,9 @@ function serializeOutputs(txInfo: TransactionInfo): string {
  * hashing the stripped form yields a transaction id the chain has never seen.
  */
 function toDeviceInputs(txInfo: TransactionInfo): BitcoinCreateTransactionLike["inputs"] {
+  if (txInfo.inputs.some(input => isZcashV7TxHex(input.txHex))) {
+    throw new ZcashLegacyV7InputsNotSupported();
+  }
   return txInfo.inputs.map(input => [
     { ...splitTransaction(input.txHex, true, true, ZCASH_ADDITIONALS), rawTxHex: input.txHex },
     input.output_index,

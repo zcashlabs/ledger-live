@@ -3,7 +3,7 @@ import { AmountRequired, NotEnoughBalance } from "@ledgerhq/ledger-wallet-framew
 import type { AccountBridge } from "@ledgerhq/types-live";
 import type { ZcashContext } from "../config";
 import type { Transaction, TransactionStatus, ZcashAccount } from "../types/bridge";
-import { ZcashAmountBelowDustThreshold } from "../types/errors";
+import { ZcashAmountBelowDustThreshold, ZcashLegacyV7InputsNotSupported } from "../types/errors";
 import { computeRecipientError, isTransparentOutputDust } from "../bridge/statusHelpers";
 import { marginalFeeFor } from "../logic/coin-selection";
 import { buildLegacyTransaction, resolveWalletAccount } from "./buildTransaction";
@@ -54,8 +54,17 @@ export const buildLegacyGetTransactionStatus =
         totalSpent = sumOfInputs.minus(sumOfChanges);
         amount = transaction.useAllAmount ? totalSpent.minus(estimatedFees) : transaction.amount;
       } catch (error) {
-        if ((error as Error).name !== "NotEnoughBalance") throw error;
-        errors.amount = new NotEnoughBalance();
+        const err = error as Error;
+        if (err.name === "NotEnoughBalance") {
+          errors.amount = new NotEnoughBalance();
+        } else if (err.name === "ZcashLegacyV7InputsNotSupported") {
+          errors.amount =
+            error instanceof ZcashLegacyV7InputsNotSupported
+              ? error
+              : new ZcashLegacyV7InputsNotSupported(err.message);
+        } else {
+          throw error;
+        }
       }
     }
 

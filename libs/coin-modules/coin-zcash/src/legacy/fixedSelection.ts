@@ -23,8 +23,9 @@ export class FixedSelection extends PickingStrategy {
     private readonly outpoints: Outpoint[],
     private readonly fee: BigNumber,
     private readonly needChangeOutput: boolean,
+    excludedUtxos: Outpoint[] = [],
   ) {
-    super(crypto, derivationMode, []);
+    super(crypto, derivationMode, [...excludedUtxos]);
   }
 
   async selectUnspentUtxosToUse(

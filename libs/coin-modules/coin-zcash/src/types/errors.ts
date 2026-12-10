@@ -149,3 +149,18 @@ export class ZcashPreparedBuildMismatch extends Error {
     this.name = "ZcashPreparedBuildMismatch";
   }
 }
+
+/**
+ * Raised on the legacy transparent signing path when the send requires UTXOs
+ * funded by Zcash v7 (ZIP-248) transactions, which legacy hardware signing
+ * (`hw-app-btc` / Nano S) cannot verify as trusted inputs. Desktop PCZT mode
+ * spends v7-funded transparent UTXOs cleanly.
+ */
+export class ZcashLegacyV7InputsNotSupported extends Error {
+  constructor(
+    message = "Funds received from Zcash v7 transactions cannot be spent with legacy signing; use Ledger Desktop with a supported device",
+  ) {
+    super(message);
+    this.name = "ZcashLegacyV7InputsNotSupported";
+  }
+}

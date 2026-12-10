@@ -11,13 +11,15 @@ import { UnsupportedMaxSpendableFilter } from "@ledgerhq/ledger-wallet-framework
 import { resolveFilteredPool } from "../bridge/estimateMaxSpendable";
 import { TRANSPARENT_POOL } from "../bridge/accountBalances";
 import { pendingSpentInputs } from "../bridge/statusHelpers";
+import { mergeExcludedUtxos, scanLegacyV7Utxos } from "./v7Filter";
 
 /**
  * Max spendable by a transparent send, priced at the rate that covers ZIP-317 for
  * any layout (the same rate the build starts from, so the two cannot disagree).
  *
  * With filters, only the transparent pool can fund the send while the shielded engine is off, and
- * the outputs pending operations already spend are left out.
+ * the outputs pending operations already spend are left out. Outputs funded by Zcash v7
+ * transactions are always excluded on this legacy path because legacy signing cannot verify them.
  */
 export const buildLegacyEstimateMaxSpendable =
   (context: ZcashContext): AccountBridge<Transaction, ZcashAccount>["estimateMaxSpendable"] =>
@@ -35,11 +37,17 @@ export const buildLegacyEstimateMaxSpendable =
       marginalFeeFor(mainAccount, zip2009),
     );
 
+    const { excludedUtxos: v7Excluded } = await scanLegacyV7Utxos(walletAccount);
+    const excludedUtxos = mergeExcludedUtxos(
+      pool === TRANSPARENT_POOL ? pendingSpentInputs(mainAccount) : [],
+      v7Excluded,
+    );
+
     const maxSpendable = await wallet.estimateAccountMaxSpendable(
       context.logger,
       walletAccount,
       feePerByte.toNumber(), //!\ wallet-btc handles fees as a JS number
-      pool === TRANSPARENT_POOL ? pendingSpentInputs(mainAccount) : [],
+      excludedUtxos,
       transaction?.recipient ? [transaction.recipient] : [],
     );
 

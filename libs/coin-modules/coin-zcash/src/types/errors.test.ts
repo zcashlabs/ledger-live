@@ -1,5 +1,6 @@
 import {
   ZcashAmountBelowDustThreshold,
+  ZcashLegacyV7InputsNotSupported,
   ZcashNotesNotYetSpendable,
   ZcashSaplingRecipientNotSupported,
   ZcashSendTooLarge,
@@ -29,6 +30,10 @@ describe("zcash errors", () => {
     [
       ZcashSendTooLarge,
       "This amount is too large to send in one transaction: try sending it in smaller amounts",
+    ],
+    [
+      ZcashLegacyV7InputsNotSupported,
+      "Funds received from Zcash v7 transactions cannot be spent with legacy signing; use Ledger Desktop with a supported device",
     ],
   ])("names %p and gives it a readable default message", (Err, message) => {
     const error = new Err();
