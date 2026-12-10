@@ -1,6 +1,6 @@
 import React from "react";
 import { act } from "@testing-library/react";
-import { render, screen, waitFor, withFlagOverrides } from "tests/testSetup";
+import { render, screen, withFlagOverrides } from "tests/testSetup";
 import { removeDevice } from "~/renderer/actions/devices";
 import Dashboard from "../Dashboard";
 import { DeviceModelId } from "@ledgerhq/types-devices";
@@ -10,11 +10,6 @@ import { Device } from "@ledgerhq/live-common/hw/actions/types";
 jest.mock("../DeviceDashboard", () => ({
   __esModule: true,
   default: () => <div data-testid="device-dashboard">DeviceDashboard</div>,
-}));
-
-const mockGetLatestFirmware = jest.fn((_deviceInfo: unknown) => Promise.resolve(null));
-jest.mock("@ledgerhq/live-common/device/use-cases/getLatestFirmwareForDeviceUseCase", () => ({
-  getLatestFirmwareForDeviceUseCase: (deviceInfo: unknown) => mockGetLatestFirmware(deviceInfo),
 }));
 
 jest.mock("../FirmwareUpdate", () => ({
@@ -91,45 +86,6 @@ describe("Dashboard", () => {
     render(<Dashboard {...dashboardProps} result={result} />);
     expect(screen.getByTestId("device-dashboard")).toBeInTheDocument();
     expect(screen.queryByTestId("firmware-update")).toBeNull();
-  });
-
-  it("reports a firmware lookup that finds nothing", async () => {
-    const onFirmwareError = jest.fn();
-
-    render(<Dashboard {...dashboardProps} onFirmwareError={onFirmwareError} />);
-
-    await waitFor(() => expect(onFirmwareError).toHaveBeenCalledWith(expect.any(Error)));
-  });
-
-  it("reports a failed firmware lookup", async () => {
-    const error = new Error("offline");
-    mockGetLatestFirmware.mockRejectedValueOnce(error);
-    const onFirmwareError = jest.fn();
-
-    render(<Dashboard {...dashboardProps} onFirmwareError={onFirmwareError} />);
-
-    await waitFor(() => expect(onFirmwareError).toHaveBeenCalledWith(error));
-  });
-
-  describe("with the new OS update flow enabled", () => {
-    const renderWithFlag = (extraProps: { forceLegacyFirmwareUpdate?: boolean } = {}) =>
-      render(<Dashboard {...dashboardProps} {...extraProps} />, {
-        initialState: withFlagOverrides({ ldmkOsUpdates: { enabled: true } }),
-      });
-
-    it("opens the new OS update entry by default", () => {
-      renderWithFlag();
-
-      expect(screen.getByText("open flow")).toBeInTheDocument();
-      expect(screen.queryByTestId("firmware-update")).toBeNull();
-    });
-
-    it("keeps the legacy updater when the caller forces it", () => {
-      renderWithFlag({ forceLegacyFirmwareUpdate: true });
-
-      expect(screen.getByTestId("firmware-update")).toBeInTheDocument();
-      expect(screen.queryByText("open flow")).toBeNull();
-    });
   });
 
   describe("with the new OS update flow", () => {

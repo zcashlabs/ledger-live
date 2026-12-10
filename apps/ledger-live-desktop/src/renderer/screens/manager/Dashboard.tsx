@@ -27,10 +27,6 @@ type Props = {
   onRefreshDeviceInfo: () => void;
   onReset: (b?: string[] | null, a?: boolean | null) => void;
   appsToRestore: string[];
-  onUpdateCancelled?: () => void;
-  shouldReloadManagerOnUpdateRefused?: boolean;
-  onFirmwareError?: (error: Error) => void;
-  forceLegacyFirmwareUpdate?: boolean;
 };
 
 const Dashboard = ({
@@ -40,14 +36,9 @@ const Dashboard = ({
   onReset,
   appsToRestore,
   onRefreshDeviceInfo,
-  onUpdateCancelled,
-  shouldReloadManagerOnUpdateRefused,
-  onFirmwareError,
-  forceLegacyFirmwareUpdate = false,
 }: Props) => {
   const appsBackupEnabled = useFeature("enableAppsBackup");
-  const isOsUpdatesFlagEnabled = useFeature("ldmkOsUpdates")?.enabled ?? false;
-  const isOsUpdatesEnabled = isOsUpdatesFlagEnabled && !forceLegacyFirmwareUpdate;
+  const isOsUpdatesEnabled = useFeature("ldmkOsUpdates")?.enabled ?? false;
   const { search } = useLocation();
   const storage = useAppDataStorageProvider();
   const { state: drawerState } = useContext(drawerContext);
@@ -61,17 +52,8 @@ const Dashboard = ({
   const openFirmwareUpdate = params.get("firmwareUpdate") === "true";
 
   useEffect(() => {
-    getLatestFirmwareForDeviceUseCase(deviceInfo).then(
-      latestFirmware => {
-        setFirmware(latestFirmware);
-        if (!latestFirmware) onFirmwareError?.(new Error("No firmware found for this device"));
-      },
-      error => {
-        setFirmwareError(error);
-        onFirmwareError?.(error);
-      },
-    );
-  }, [deviceInfo, onFirmwareError]);
+    getLatestFirmwareForDeviceUseCase(deviceInfo).then(setFirmware, setFirmwareError);
+  }, [deviceInfo]);
 
   // on disconnect, go back to connect
   useEffect(() => {
@@ -156,8 +138,6 @@ const Dashboard = ({
         installed={installed}
         onReset={onReset}
         openFirmwareUpdate={openFirmwareUpdate}
-        onUpdateCancelled={onUpdateCancelled}
-        shouldReloadManagerOnUpdateRefused={shouldReloadManagerOnUpdateRefused}
       />
     );
 
